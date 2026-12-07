@@ -1,0 +1,2361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explorador Interativo - CSV e Excel</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --bg: #f0f4f8; --card: #ffffff; --text: #1e293b; --text2: #64748b;
+    --border: #e9edf2; --shadow: 0 20px 60px rgba(0,0,0,0.08);
+    --hover: #f1f5f9; --primary: #3b82f6; --primary-hover: #2563eb;
+    --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
+}
+.dark {
+    --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --text2: #94a3b8;
+    --border: #334155; --shadow: 0 20px 60px rgba(0,0,0,0.4);
+    --hover: #2d3748; --primary: #60a5fa; --primary-hover: #3b82f6;
+}
+body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; min-height: 100vh; transition: 0.3s; }
+.container { max-width: 1400px; margin: 0 auto; }
+.header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; background: var(--card); padding: 20px 28px; border-radius: 20px; box-shadow: var(--shadow); transition: 0.3s; }
+.header h1 { font-size: 2rem; font-weight: 700; background: linear-gradient(135deg, #3b82f6, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.header-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.btn { padding: 8px 18px; border: none; border-radius: 10px; background: var(--primary); color: white; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--primary-hover); transform: translateY(-1px); }
+.btn-success { background: var(--success); }
+.btn-success:hover { background: #059669; }
+.btn-warning { background: var(--warning); color: #1e293b; }
+.btn-warning:hover { background: #d97706; }
+.btn-danger { background: var(--danger); }
+.btn-danger:hover { background: #dc2626; }
+.btn-outline { background: transparent; border: 2px solid var(--border); color: var(--text); }
+.btn-outline:hover { background: var(--hover); transform: none; }
+.btn-sm { padding: 5px 12px; font-size: 0.78rem; border-radius: 8px; }
+.btn-icon { background: transparent; border: 1px solid var(--border); padding: 4px 10px; border-radius: 8px; cursor: pointer; font-size: 1rem; transition: 0.2s; }
+.btn-icon:hover { background: var(--hover); transform: scale(1.1); }
+
+.upload-area { border: 2px dashed var(--border); border-radius: 16px; padding: 40px 20px; text-align: center; background: var(--card); transition: 0.3s; cursor: pointer; position: relative; margin-bottom: 24px; box-shadow: var(--shadow); }
+.upload-area:hover { border-color: var(--primary); background: var(--hover); }
+.upload-area input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload-icon { font-size: 3rem; margin-bottom: 12px; }
+.upload-text { font-weight: 600; font-size: 1.1rem; }
+.upload-hint { color: var(--text2); font-size: 0.9rem; margin-top: 4px; }
+.upload-formats { display: flex; gap: 8px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+.format-badge { background: var(--hover); padding: 2px 12px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; color: var(--text2); border: 1px solid var(--border); }
+.format-badge.active { background: var(--primary); color: white; border-color: var(--primary); }
+.file-info { margin-top: 16px; padding: 12px; background: var(--hover); border-radius: 10px; font-weight: 500; display: none; }
+.file-info.show { display: block; }
+
+.info-panel { background: var(--card); border-radius: 16px; padding: 20px 24px; margin-bottom: 24px; box-shadow: var(--shadow); display: none; }
+.info-panel.show { display: block; }
+.info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.info-item { display: flex; flex-direction: column; gap: 4px; }
+.info-item .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text2); }
+.info-item .value { font-size: 1.4rem; font-weight: 700; }
+.info-item .sub { font-size: 0.75rem; color: var(--text2); }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.65rem; font-weight: 600; }
+.badge-success { background: #d1fae5; color: #065f46; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+
+.sampling-panel { background: var(--hover); border-radius: 12px; padding: 16px 20px; margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.sampling-panel .control-group { display: flex; align-items: center; gap: 8px; }
+.sampling-panel .control-group label { font-weight: 600; font-size: 0.9rem; }
+.sampling-panel input[type="number"] { padding: 6px 12px; border-radius: 8px; border: 2px solid var(--border); background: var(--card); color: var(--text); width: 100px; font-size: 0.95rem; }
+.toggle { position: relative; width: 50px; height: 26px; background: #cbd5e1; border-radius: 13px; cursor: pointer; transition: 0.3s; flex-shrink: 0; }
+.toggle.active { background: var(--primary); }
+.toggle .slider { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; background: white; border-radius: 50%; transition: 0.3s; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+.toggle.active .slider { left: 26px; }
+.sampling-status { font-weight: 600; padding: 4px 12px; border-radius: 8px; font-size: 0.8rem; }
+.sampling-status.active { background: #d1fae5; color: #065f46; }
+.sampling-status.inactive { background: #fee2e2; color: #991b1b; }
+
+.config-panel { background: var(--card); border-radius: 16px; padding: 24px; margin-bottom: 24px; box-shadow: var(--shadow); display: none; }
+.config-panel.show { display: block; }
+.config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 20px; }
+.config-group { display: flex; flex-direction: column; gap: 6px; }
+.config-group label { font-size: 0.85rem; font-weight: 600; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+.config-group select, .config-group input { padding: 10px 14px; border-radius: 10px; border: 2px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; width: 100%; }
+.config-group select:focus, .config-group input:focus { outline: none; border-color: var(--primary); }
+.config-group select[multiple] { height: 100px; padding: 6px; }
+.config-group .hint { font-size: 0.7rem; color: var(--text2); margin-top: 2px; }
+.config-actions { display: flex; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 2px solid var(--border); }
+.dynamic-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 16px; background: var(--hover); border-radius: 12px; margin: 16px 0; }
+.dynamic-fields .config-group { background: var(--card); padding: 12px; border-radius: 10px; box-shadow: var(--shadow); }
+.palette-preview { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.palette-preview span { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--border); transition: transform 0.15s; }
+.palette-preview span:hover { transform: scale(1.15); }
+.mini-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+#chartsArea { display: flex; flex-direction: column; gap: 20px; margin-top: 24px; }
+.chart-card { background: var(--card); border-radius: 16px; padding: 20px 24px; box-shadow: var(--shadow); border: 1px solid var(--border); animation: slideIn 0.25s ease; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.chart-card-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid var(--border); }
+.chart-card-type { font-size: 1.15rem; font-weight: 700; }
+.chart-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.chart-card-fields { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; background: var(--hover); padding: 12px 14px; border-radius: 12px; }
+.chart-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; min-width: 160px; }
+.chart-field-full { flex-basis: 100%; }
+.chart-field label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text2); font-weight: 700; }
+.chart-field input[type="text"] { padding: 7px 11px; border-radius: 8px; border: 2px solid var(--border); background: var(--card); color: var(--text); font-size: 0.9rem; }
+.chart-field input[type="text"]:focus { outline: none; border-color: var(--primary); }
+.chart-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--text2); cursor: pointer; font-weight: 600; }
+.chart-toggle input { width: auto; padding: 0; }
+.chart-card-canvas { padding: 10px 0; }
+.chart-card-canvas canvas { max-height: 400px; max-width: 100%; }
+.chart-card-stats { margin-top: 12px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.stat-card { background: var(--hover); padding: 12px 16px; border-radius: 10px; border-left: 4px solid var(--primary); }
+.stat-card .label { font-size: 0.65rem; text-transform: uppercase; color: var(--text2); font-weight: 700; }
+.stat-card .value { font-size: 1.3rem; font-weight: 700; margin-top: 2px; }
+.stat-card .sub { font-size: 0.72rem; color: var(--text2); margin-top: 3px; }
+
+.clean-panel { background: var(--card); border-radius: 16px; margin-bottom: 24px; box-shadow: var(--shadow); display: none; }
+.clean-panel.show { display: block; }
+.clean-panel summary { cursor: pointer; padding: 18px 24px; font-weight: 700; font-size: 1.1rem; list-style: none; }
+.clean-panel summary::-webkit-details-marker { display: none; }
+.clean-panel summary::before { content: '▸'; display: inline-block; margin-right: 8px; transition: 0.2s; }
+.clean-panel details[open] > summary::before { transform: rotate(90deg); }
+.clean-body { padding: 0 24px 24px; }
+.diag-summary { font-size: 0.85rem; color: var(--text2); margin-bottom: 12px; }
+.clean-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 16px; margin-bottom: 20px; }
+.table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+table.diag { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+table.diag th { position: sticky; top: 0; background: var(--hover); text-align: left; padding: 8px 10px; font-size: 0.7rem; text-transform: uppercase; color: var(--text2); }
+table.diag td { padding: 7px 10px; border-top: 1px solid var(--border); vertical-align: middle; }
+table.diag td.num { text-align: right; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.65rem; font-weight: 700; }
+.tag-num { background: #dbeafe; color: #1e40af; }
+.tag-cat { background: #ede9fe; color: #5b21b6; }
+.nullbar { display: inline-block; width: 70px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.nullbar span { display: block; height: 100%; background: var(--warning); }
+.check { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 500; color: var(--text2); margin-top: 10px; cursor: pointer; }
+.check input { width: auto; padding: 0; }
+.clean-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.clean-tile { background: var(--hover); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.clean-tile h4 { font-size: 0.95rem; }
+.clean-tile .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.clean-tile select, .clean-tile input[type="text"], .clean-tile input[type="number"] { padding: 8px 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--card); color: var(--text); font-size: 0.85rem; width: 100%; }
+.clean-tile input[type="number"] { width: 80px; }
+.clean-tile .tile-note { font-size: 0.72rem; color: var(--text2); }
+.clean-footer { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 2px solid var(--border); }
+.clean-history { margin-top: 14px; font-size: 0.8rem; color: var(--text2); padding-left: 20px; }
+.clean-history li.muted { list-style: none; margin-left: -20px; font-style: italic; }
+
+.analysis-panel { background: var(--card); border-radius: 16px; margin-bottom: 24px; box-shadow: var(--shadow); display: none; }
+.analysis-panel.show { display: block; }
+.analysis-panel summary { cursor: pointer; padding: 18px 24px; font-weight: 700; font-size: 1.1rem; list-style: none; }
+.analysis-panel summary::-webkit-details-marker { display: none; }
+.analysis-panel summary::before { content: '▸'; display: inline-block; margin-right: 8px; transition: 0.2s; }
+.analysis-panel details[open] > summary::before { transform: rotate(90deg); }
+.analysis-body { padding: 0 24px 24px; }
+.analysis-controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; padding: 14px; background: var(--hover); border-radius: 12px; }
+.analysis-controls label { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+.analysis-controls input[type="number"] { padding: 6px 12px; border-radius: 8px; border: 2px solid var(--border); background: var(--card); color: var(--text); width: 90px; font-size: 0.95rem; }
+.analysis-output { min-height: 100px; }
+.analysis-section { margin-bottom: 20px; }
+.analysis-section h4 { font-size: 1rem; margin-bottom: 10px; }
+.analysis-section h5 { font-size: 0.95rem; margin: 12px 0 8px; color: var(--primary); }
+.analysis-cols { list-style: none; padding-left: 0; }
+.analysis-cols li { padding: 4px 0; font-size: 0.9rem; }
+.analysis-cols li .hint { color: var(--text2); font-size: 0.8rem; }
+.analysis-section.rejected { background: var(--hover); padding: 12px 16px; border-radius: 10px; border-left: 4px solid var(--warning); }
+.analysis-section.rejected h4 { color: var(--text2); }
+.insight-group { margin-bottom: 16px; padding: 12px; background: var(--hover); border-radius: 10px; }
+.insight-item { display: flex; gap: 10px; padding: 8px 10px; border-radius: 8px; margin-top: 6px; background: var(--card); align-items: flex-start; }
+.insight-item.up { border-left: 3px solid var(--success); }
+.insight-item.down { border-left: 3px solid var(--danger); }
+.insight-icon { font-size: 1.1rem; flex-shrink: 0; }
+.insight-text { font-size: 0.9rem; line-height: 1.4; }
+.insight-detail { display: block; font-size: 0.75rem; color: var(--text2); margin-top: 3px; }
+.analysis-footer { margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--border); font-size: 0.75rem; }
+.muted { color: var(--text2); font-style: italic; }
+
+.pivot-panel { background: var(--card); border-radius: 16px; margin-bottom: 24px; box-shadow: var(--shadow); display: none; }
+.pivot-panel.show { display: block; }
+.pivot-panel summary { cursor: pointer; padding: 18px 24px; font-weight: 700; font-size: 1.1rem; list-style: none; }
+.pivot-panel summary::-webkit-details-marker { display: none; }
+.pivot-panel summary::before { content: '▸'; display: inline-block; margin-right: 8px; transition: 0.2s; }
+.pivot-panel details[open] > summary::before { transform: rotate(90deg); }
+.pivot-body { padding: 0 24px 24px; }
+.pivot-zones { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 14px; margin-bottom: 16px; }
+.pivot-zone { background: var(--hover); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 130px; }
+.pivot-zone-title { font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text2); }
+.pivot-zone-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; align-content: flex-start; }
+.pivot-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px 5px 10px; font-size: 0.85rem; font-weight: 600; }
+.pivot-chip button { background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
+.pivot-chip button:hover { transform: scale(1.2); }
+.pivot-chip select { padding: 2px 4px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.75rem; }
+.pivot-add-select { padding: 6px 10px; border-radius: 8px; border: 2px dashed var(--border); background: transparent; color: var(--text2); font-size: 0.85rem; cursor: pointer; }
+.pivot-add-select:hover { border-color: var(--primary); color: var(--primary); }
+.pivot-options { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 12px 14px; background: var(--hover); border-radius: 10px; margin-bottom: 16px; font-size: 0.85rem; }
+.pivot-options label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.pivot-options input[type="number"] { padding: 5px 8px; border-radius: 6px; border: 2px solid var(--border); background: var(--card); color: var(--text); width: 70px; font-size: 0.85rem; }
+.pivot-options select { padding: 5px 8px; border-radius: 6px; border: 2px solid var(--border); background: var(--card); color: var(--text); font-size: 0.85rem; }
+.pivot-result { margin-top: 12px; }
+.pivot-table-wrap { max-height: 480px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+table.pivot-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+table.pivot-table th, table.pivot-table td { padding: 7px 11px; border: 1px solid var(--border); text-align: left; }
+table.pivot-table th { background: var(--hover); font-weight: 700; position: sticky; top: 0; z-index: 2; }
+table.pivot-table thead tr:nth-child(2) th { top: 34px; }
+table.pivot-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.pivot-table td.pivot-row-header { font-weight: 700; background: var(--hover); }
+table.pivot-table th.pivot-corner { z-index: 3; }
+table.pivot-table th.pivot-col-group { text-align: center; }
+table.pivot-table th.pivot-val-header { font-size: 0.75rem; font-weight: 600; }
+.pivot-total-col { background: #e0f2fe !important; font-weight: 700; }
+.dark .pivot-total-col { background: #1e3a5f !important; }
+.pivot-total-col.pivot-grand { background: #bae6fd !important; }
+.dark .pivot-total-col.pivot-grand { background: #075985 !important; }
+table.pivot-table tfoot td { background: var(--hover); font-weight: 700; position: sticky; bottom: 0; }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; animation: fadeIn 0.2s ease; }
+.modal-overlay.show { display: flex; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.modal-card { background: var(--card); color: var(--text); border-radius: 20px; padding: 28px; max-width: 620px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 30px 80px rgba(0,0,0,0.35); animation: slideUp 0.25s ease; }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-card h2 { font-size: 1.45rem; margin-bottom: 8px; }
+.modal-sub { color: var(--text2); font-size: 0.9rem; margin-bottom: 20px; line-height: 1.5; }
+.import-section { margin-bottom: 20px; }
+.import-label { font-weight: 700; font-size: 0.9rem; display: block; margin-bottom: 8px; }
+.import-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.import-control input[type="number"] { padding: 10px 14px; border-radius: 10px; border: 2px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; width: 180px; }
+.column-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.column-actions input[type="number"] { padding: 6px 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.85rem; width: 110px; }
+.column-list { max-height: 230px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; background: var(--bg); }
+.column-list label { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
+.column-list label:hover { background: var(--hover); }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 2px solid var(--border); flex-wrap: wrap; }
+
+.toast { position: fixed; bottom: 30px; right: 30px; background: var(--card); color: var(--text); padding: 14px 24px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); border-left: 4px solid var(--primary); transform: translateY(100px); opacity: 0; transition: 0.4s; z-index: 999; max-width: 90vw; }
+.toast.show { transform: translateY(0); opacity: 1; }
+.no-data { text-align: center; padding: 60px 20px; color: var(--text2); }
+.no-data span { font-size: 3rem; display: block; margin-bottom: 12px; }
+
+@media (max-width: 640px) {
+    .header { padding: 16px; flex-direction: column; align-items: stretch; }
+    .header h1 { font-size: 1.5rem; text-align: center; }
+    .config-grid, .dynamic-fields, .clean-grid { grid-template-columns: 1fr; }
+    .sampling-panel { flex-direction: column; align-items: stretch; }
+    .info-grid { grid-template-columns: 1fr 1fr; }
+    .modal-card { padding: 20px; }
+    .column-list { grid-template-columns: 1fr; }
+    .modal-actions { flex-direction: column; }
+    .modal-actions .btn { width: 100%; justify-content: center; }
+    .chart-card-fields { flex-direction: column; }
+}
+@media (max-width: 800px) { .clean-top { grid-template-columns: 1fr; } .pivot-zones { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="modal-overlay" id="importModal">
+  <div class="modal-card">
+    <h2>📥 Configurar Importação</h2>
+    <p class="modal-sub" id="importFileInfo">—</p>
+    <div class="import-section">
+      <label class="import-label">📏 Limite de linhas</label>
+      <div class="import-control">
+        <input type="number" id="importRowLimit" placeholder="Todas as linhas" min="1">
+        <span class="hint" id="importRowHint">Deixe vazio para carregar todas</span>
+      </div>
+    </div>
+    <div class="import-section">
+      <label class="import-label">📋 Colunas a carregar</label>
+      <div class="column-actions">
+        <input type="number" id="importColFirstN" placeholder="Primeiras N" min="1">
+        <button class="btn btn-outline btn-sm" onclick="applyFirstNCols()">Aplicar</button>
+        <button class="btn btn-outline btn-sm" onclick="selectAllCols(true)">Todas</button>
+        <button class="btn btn-outline btn-sm" onclick="selectAllCols(false)">Nenhuma</button>
+        <span class="hint" id="importColHint">0 de 0 selecionada(s)</span>
+      </div>
+      <div class="column-list" id="importColumnList"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="cancelImport()">Cancelar</button>
+      <button class="btn btn-warning" onclick="loadAll()">⚡ Carregar tudo</button>
+      <button class="btn btn-success" onclick="confirmImport()">✅ Carregar seleção</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="header">
+    <h1>🎛️ Explorador Interativo</h1>
+    <div class="header-controls">
+      <button class="btn btn-outline" onclick="toggleTheme()">🌓 Tema</button>
+      <button class="btn btn-outline" onclick="resetAll()">🔄 Reset</button>
+    </div>
+  </div>
+
+  <div class="upload-area" id="uploadArea">
+    <div class="upload-icon">📁</div>
+    <div class="upload-text">Clique ou arraste seu arquivo</div>
+    <div class="upload-hint">Suporta CSV, Excel (.xlsx, .xls), TSV</div>
+    <div class="upload-formats">
+      <span class="format-badge active">📄 CSV</span>
+      <span class="format-badge active">📊 Excel</span>
+      <span class="format-badge active">📋 TSV</span>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.tsv,.txt">
+    <div class="file-info" id="fileInfo"></div>
+  </div>
+
+  <div class="info-panel" id="infoPanel">
+    <div class="info-grid">
+      <div class="info-item"><div class="label">📊 Total de Registros</div><div class="value" id="totalRows">0</div><div class="sub" id="fileFormat">-</div></div>
+      <div class="info-item"><div class="label">📌 Registros em Uso</div><div class="value" id="usedRows">0</div><div class="sub" id="usedRowsSub">100% dos dados</div></div>
+      <div class="info-item"><div class="label">🏷️ Colunas Categóricas</div><div class="value" id="catCount">0</div><div class="sub" id="catList">-</div></div>
+      <div class="info-item"><div class="label">🔢 Colunas Numéricas</div><div class="value" id="numCount">0</div><div class="sub" id="numList">-</div></div>
+    </div>
+    <div class="sampling-panel">
+      <div class="control-group">
+        <label>🎯 Amostragem</label>
+        <div class="toggle" id="samplingToggle" onclick="toggleSampling()"><div class="slider"></div></div>
+        <span class="sampling-status inactive" id="samplingStatus">DESLIGADO</span>
+      </div>
+      <div class="control-group">
+        <label>Tamanho:</label>
+        <input type="number" id="sampleSize" value="1000" min="10" max="100000" step="100">
+        <span style="font-size:0.8rem;color:var(--text2);">registros</span>
+      </div>
+      <button class="btn btn-warning" onclick="applySampling()">🔄 Aplicar</button>
+    </div>
+  </div>
+
+  <div class="clean-panel" id="cleanPanel">
+    <details open>
+      <summary>🧹 Limpeza de Dados</summary>
+      <div class="clean-body">
+        <div class="diag-summary" id="diagSummary"></div>
+        <div class="clean-top">
+          <div class="table-wrap"><table class="diag" id="diagTable"></table></div>
+          <div class="config-group">
+            <label>🎯 Colunas alvo das operações</label>
+            <select id="cleanCols" multiple style="height:220px;"></select>
+            <div class="hint">Em colunas numéricas, texto que não é número também conta como nulo.</div>
+            <div class="mini-actions">
+              <button class="btn btn-outline btn-sm" onclick="selectCleanCols('nulls')">Com nulos</button>
+              <button class="btn btn-outline btn-sm" onclick="selectCleanCols('num')">Numéricas</button>
+              <button class="btn btn-outline btn-sm" onclick="selectCleanCols('all')">Todas</button>
+              <button class="btn btn-outline btn-sm" onclick="selectCleanCols('none')">Nenhuma</button>
+            </div>
+            <label class="check"><input type="checkbox" id="tokensAsNull" checked> Tratar "NA", "N/A", "null", "-" como nulo</label>
+          </div>
+        </div>
+        <div class="clean-grid">
+          <div class="clean-tile">
+            <h4>🕳️ Valores nulos</h4>
+            <select id="nullMethod">
+              <option value="mean">Preencher com a média (numéricas)</option>
+              <option value="median">Preencher com a mediana (numéricas)</option>
+              <option value="zero">Preencher com zero (numéricas)</option>
+              <option value="mode">Preencher com a moda</option>
+              <option value="const">Preencher com valor fixo…</option>
+              <option value="ffill">Repetir valor da linha anterior</option>
+              <option value="bfill">Usar valor da linha seguinte</option>
+              <option value="drop_rows">Excluir linhas com nulo</option>
+            </select>
+            <input type="text" id="nullConst" placeholder='Ex.: Não informado, 0, -1' style="display:none;">
+            <button class="btn btn-success btn-sm" onclick="applyNullTreatment()">Aplicar nas colunas alvo</button>
+            <div class="tile-note">Métodos incompatíveis com o tipo são pulados e avisados no histórico.</div>
+          </div>
+          <div class="clean-tile">
+            <h4>🧱 Linhas e colunas</h4>
+            <button class="btn btn-outline btn-sm" onclick="removeDuplicates()">Remover linhas duplicadas</button>
+            <div class="row">
+              <span style="font-size:0.85rem;">Excluir colunas com ≥</span>
+              <input type="number" id="sparseLimit" value="50" min="1" max="100">
+              <span style="font-size:0.85rem;">% de nulos</span>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="dropSparseColumns()">Excluir colunas esparsas</button>
+            <button class="btn btn-danger btn-sm" onclick="dropSelectedColumns()">Excluir colunas alvo selecionadas</button>
+          </div>
+          <div class="clean-tile">
+            <h4>✏️ Texto (todas as categóricas)</h4>
+            <select id="caseMode">
+              <option value="keep">Só tirar espaços extras</option>
+              <option value="upper">MAIÚSCULAS</option>
+              <option value="lower">minúsculas</option>
+              <option value="title">Primeira Letra Maiúscula</option>
+            </select>
+            <button class="btn btn-outline btn-sm" onclick="standardizeText()">Padronizar texto</button>
+          </div>
+          <div class="clean-tile">
+            <h4>📈 Outliers (regra do IQR)</h4>
+            <select id="outlierMode">
+              <option value="count">Só contar (não altera dados)</option>
+              <option value="clip">Limitar aos valores de corte</option>
+              <option value="remove">Excluir linhas com outlier</option>
+            </select>
+            <div class="row">
+              <span style="font-size:0.85rem;">Multiplicador</span>
+              <input type="number" id="iqrK" value="1.5" min="0.5" max="10" step="0.5">
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="treatOutliers()">Aplicar nas numéricas alvo</button>
+            <div class="tile-note" id="outlierResult"></div>
+          </div>
+        </div>
+        <div class="clean-footer">
+          <button class="btn btn-outline" onclick="undoClean()">↩️ Desfazer</button>
+          <button class="btn btn-outline" onclick="restoreOriginal()">♻️ Restaurar original</button>
+          <button class="btn btn-warning" onclick="exportCSV()">💾 Baixar CSV limpo</button>
+          <button class="btn btn-warning" onclick="exportExcel()">📗 Baixar Excel limpo</button>
+        </div>
+        <ol class="clean-history" id="cleanHistory"></ol>
+      </div>
+    </details>
+  </div>
+
+  <div class="analysis-panel" id="analysisPanel">
+    <details>
+      <summary>🧠 Pré-Análise (Insights Automáticos)</summary>
+      <div class="analysis-body">
+        <div class="analysis-controls">
+          <label>🎯 Threshold de desvio: <input type="number" id="analysisThreshold" value="15" min="1" max="200"> %</label>
+          <button class="btn btn-success" onclick="runAnalysis()">🔍 Analisar agora</button>
+          <button class="btn btn-outline" onclick="copyAnalysis()">📋 Copiar</button>
+          <button class="btn btn-outline" onclick="downloadAnalysis()">💾 Baixar .txt</button>
+        </div>
+        <div class="analysis-output" id="analysisOutput">
+          <p class="muted">Clique em "Analisar agora" para gerar os insights automáticos.</p>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="config-panel" id="configPanel">
+    <div class="config-grid">
+      <div class="config-group">
+        <label>🏷️ Colunas Categóricas</label>
+        <select id="catCols" multiple></select>
+        <div class="hint">Ctrl/Cmd para múltiplas.</div>
+        <div class="mini-actions"><button class="btn btn-outline btn-sm" onclick="moveSelected('cat')">➡️ Mover selecionadas para Numéricas</button></div>
+      </div>
+      <div class="config-group">
+        <label>🔢 Colunas Numéricas</label>
+        <select id="numCols" multiple></select>
+        <div class="hint">Ctrl/Cmd para múltiplas.</div>
+        <div class="mini-actions"><button class="btn btn-outline btn-sm" onclick="moveSelected('num')">⬅️ Mover selecionadas para Categóricas</button></div>
+      </div>
+      <div class="config-group">
+        <label>📊 Tipo de Gráfico</label>
+        <select id="chartType"></select>
+      </div>
+      <div class="config-group">
+        <label>🎨 Paleta de Cores</label>
+        <select id="colorPalette" onchange="changePalette(this.value)"></select>
+        <div class="palette-preview" id="palettePreview"></div>
+        <div class="hint">Aplica aos próximos gráficos</div>
+      </div>
+    </div>
+    <div id="dynamicFields"></div>
+    <div class="config-actions">
+      <button class="btn btn-success" onclick="generateChart()">🚀 Gerar novo gráfico</button>
+      <button class="btn btn-outline" onclick="showSummary()">📋 Ver Resumo</button>
+      <button class="btn btn-warning" onclick="downloadAllCharts()">💾 Baixar todos os gráficos</button>
+      <button class="btn btn-danger" onclick="clearAllCharts()">🗑️ Limpar todos os gráficos</button>
+    </div>
+  </div>
+
+  <div id="chartsArea"></div>
+
+  <div class="pivot-panel" id="pivotPanel">
+    <details>
+      <summary>📊 Tabela Dinâmica (Group By)</summary>
+      <div class="pivot-body">
+        <div class="pivot-zones">
+          <div class="pivot-zone">
+            <div class="pivot-zone-title">📋 Linhas</div>
+            <div class="pivot-zone-chips" id="pivotRowsChips"></div>
+            <select class="pivot-add-select" id="pivotRowsAdd" onchange="addPivotField('rows', this.value)"></select>
+          </div>
+          <div class="pivot-zone">
+            <div class="pivot-zone-title">📊 Colunas</div>
+            <div class="pivot-zone-chips" id="pivotColsChips"></div>
+            <select class="pivot-add-select" id="pivotColsAdd" onchange="addPivotField('columns', this.value)"></select>
+          </div>
+          <div class="pivot-zone">
+            <div class="pivot-zone-title">🔢 Valores</div>
+            <div class="pivot-zone-chips" id="pivotValsChips"></div>
+            <select class="pivot-add-select" id="pivotValsAdd" onchange="addPivotField('values', this.value)"></select>
+          </div>
+        </div>
+        <div class="pivot-options">
+          <label><input type="checkbox" id="pivotShowTotals" checked> Mostrar totais</label>
+          <label>Top: <input type="number" id="pivotTopN" placeholder="Todas" min="1"></label>
+          <label>Ordenar por:
+            <select id="pivotSort">
+              <option value="original">Original</option>
+              <option value="totalDesc">Total ↓</option>
+              <option value="totalAsc">Total ↑</option>
+              <option value="label">Rótulo A→Z</option>
+            </select>
+          </label>
+          <button class="btn btn-success btn-sm" onclick="buildPivotTable()">🔄 Gerar Tabela</button>
+          <button class="btn btn-outline btn-sm" onclick="exportPivotCSV()">💾 CSV</button>
+          <button class="btn btn-outline btn-sm" onclick="copyPivot()">📋 Copiar</button>
+        </div>
+        <div class="pivot-result" id="pivotResult">
+          <p class="muted">Configure os campos e clique em "Gerar Tabela".</p>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div id="noData" class="no-data">
+    <span>📭</span>
+    <p>Nenhum dado carregado ainda.<br>Envie um CSV ou Excel para começar.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+
+// ============= ESTADO =============
+let fullData = [], workingData = [], header = [];
+let isSamplingActive = false;
+let totalRowsCount = 0;
+let currentFileName = '';
+let colTypes = {};
+let formatName = '';
+let undoStack = [];
+let cleanLog = [];
+let original = null;
+let pendingImport = null;
+let chartCards = [];
+let lastAnalysisText = '';
+let pivotConfig = { rows: [], columns: [], values: [] };
+let lastPivotData = null;
+
+// ============= PERFORMANCE HELPERS =============
+const LARGE_DATA = 500000;
+const SAMPLE_LIMIT_CHART = 10000;
+
+function safeMin(arr) {
+  if (!arr || arr.length === 0) return Infinity;
+  let m = arr[0];
+  for (let i = 1; i < arr.length; i++) if (arr[i] < m) m = arr[i];
+  return m;
+}
+function safeMax(arr) {
+  if (!arr || arr.length === 0) return -Infinity;
+  let m = arr[0];
+  for (let i = 1; i < arr.length; i++) if (arr[i] > m) m = arr[i];
+  return m;
+}
+function sampleArray(arr, max) {
+  if (arr.length <= max) return arr;
+  const step = arr.length / max;
+  const out = new Array(max);
+  for (let i = 0; i < max; i++) out[i] = arr[Math.floor(i * step)];
+  return out;
+}
+function getCategoryCounts(col) {
+  const counts = new Map();
+  for (const row of workingData) {
+    const v = row[col];
+    if (isNullish(v)) continue;
+    const k = String(v);
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  return counts;
+}
+function rowKey(row) {
+  const parts = new Array(header.length);
+  for (let i = 0; i < header.length; i++) {
+    const v = row[header[i]];
+    parts[i] = v === null || v === undefined ? '' : String(v);
+  }
+  return parts.join('\u0001');
+}
+
+// ============= ELEMENTOS =============
+const fileInput = document.getElementById('fileInput');
+const fileInfo = document.getElementById('fileInfo');
+const infoPanel = document.getElementById('infoPanel');
+const configPanel = document.getElementById('configPanel');
+const catCols = document.getElementById('catCols');
+const numCols = document.getElementById('numCols');
+const chartType = document.getElementById('chartType');
+const dynamicFields = document.getElementById('dynamicFields');
+const chartsArea = document.getElementById('chartsArea');
+const noData = document.getElementById('noData');
+const toast = document.getElementById('toast');
+const colorPalette = document.getElementById('colorPalette');
+const totalRows = document.getElementById('totalRows');
+const usedRows = document.getElementById('usedRows');
+const usedRowsSub = document.getElementById('usedRowsSub');
+const catCount = document.getElementById('catCount');
+const numCount = document.getElementById('numCount');
+const catList = document.getElementById('catList');
+const numList = document.getElementById('numList');
+const fileFormat = document.getElementById('fileFormat');
+const samplingToggle = document.getElementById('samplingToggle');
+const samplingStatus = document.getElementById('samplingStatus');
+const sampleSize = document.getElementById('sampleSize');
+const analysisPanel = document.getElementById('analysisPanel');
+const analysisOutput = document.getElementById('analysisOutput');
+
+// ============= PALETAS =============
+const PALETTES = {
+  default:   { name: '🌈 Padrão',        colors: ['#3b82f6','#8b5cf6','#ec4899','#f59e0b','#10b981','#ef4444','#6366f1','#14b8a6'] },
+  vibrant:   { name: '🎨 Vibrante',      colors: ['#ff006e','#fb5607','#ffbe0b','#8338ec','#3a86ff','#06d6a0','#ef476f','#118ab2'] },
+  pastel:    { name: '🌸 Pastel',        colors: ['#a8dadc','#f1faee','#ffb4a2','#bde0fe','#cdb4db','#ffc8dd','#b8e0d2','#f4d35e'] },
+  ocean:     { name: '🌊 Oceano',        colors: ['#03045e','#0077b6','#00b4d8','#90e0ef','#48cae4','#0096c7','#caf0f8','#023e8a'] },
+  sunset:    { name: '🌅 Pôr do Sol',    colors: ['#ff6b6b','#feca57','#ff9ff3','#f368e0','#ff9f43','#ee5253','#ff6348','#feca57'] },
+  forest:    { name: '🌲 Floresta',      colors: ['#2d6a4f','#40916c','#52b788','#74c69d','#95d5b2','#b7e4c7','#d8f3dc','#1b4332'] },
+  mono:      { name: '⚫ Monocromático', colors: ['#1e293b','#334155','#475569','#64748b','#94a3b8','#cbd5e1','#e2e8f0','#f1f5f9'] },
+  tableau:   { name: '📊 Tableau',       colors: ['#4e79a7','#f28e2b','#e15759','#76b7b2','#59a14f','#edc948','#b07aa1','#ff9da7'] },
+  corporate: { name: '💼 Corporativo',   colors: ['#003f5c','#2f4b7c','#665191','#a05195','#d45087','#f95d6a','#ff7c43','#ffa600'] },
+};
+let currentPalette = 'default';
+function getPalette() { return PALETTES[currentPalette].colors; }
+function paletteColors(n) { const c = getPalette(); const out = []; for (let i = 0; i < n; i++) out.push(c[i % c.length]); return out; }
+function hexToRgba(hex, alpha) { const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16); return `rgba(${r},${g},${b},${alpha})`; }
+function updatePalettePreview() {
+  const preview = document.getElementById('palettePreview'); if (!preview) return;
+  preview.innerHTML = '';
+  getPalette().forEach(c => { const s = document.createElement('span'); s.style.background = c; s.title = c; preview.appendChild(s); });
+}
+function changePalette(val) { currentPalette = val; updatePalettePreview(); }
+
+// ============= TIPOS DE GRÁFICO =============
+const CHART_TYPES = {
+  'bar': { label: '📊 Gráfico de Barras', sortField: 'barX', fields: [
+    { id: 'barX', label: 'Eixo X (Categórico)', type: 'cat' },
+    { id: 'barY', label: 'Eixo Y (Numérico)', type: 'num' },
+    { id: 'barAgg', label: 'Agregação', type: 'select', options: ['média', 'soma', 'contagem', 'máximo', 'mínimo'] }
+  ]},
+  'pie': { label: '🍕 Gráfico de Pizza', sortField: 'pieCat', fields: [{ id: 'pieCat', label: 'Categoria', type: 'cat' }]},
+  'line': { label: '📈 Gráfico de Linha', sortField: 'lineX', fields: [
+    { id: 'lineX', label: 'Eixo X', type: 'any' },
+    { id: 'lineY', label: 'Eixo Y (Numérico)', type: 'num' }
+  ]},
+  'scatter': { label: '🔹 Dispersão + Regressão', fields: [
+    { id: 'scatterX', label: 'Eixo X (Numérico)', type: 'num' },
+    { id: 'scatterY', label: 'Eixo Y (Numérico)', type: 'num' }
+  ]},
+  'histogram': { label: '📊 Histograma', fields: [
+    { id: 'histCol', label: 'Variável Numérica', type: 'num' },
+    { id: 'histBins', label: 'Número de bins', type: 'number', default: 10 }
+  ]},
+  'boxplot': { label: '📦 Boxplot', fields: [{ id: 'boxCol', label: 'Variável Numérica', type: 'num' }]},
+  'groupedBar': { label: '📊 Barras Agrupadas', sortField: 'gbCat1', fields: [
+    { id: 'gbCat1', label: 'Categoria Principal', type: 'cat' },
+    { id: 'gbCat2', label: 'Subcategoria', type: 'cat' },
+    { id: 'gbValue', label: 'Valor Numérico', type: 'num' },
+    { id: 'gbAgg', label: 'Agregação', type: 'select', options: ['média', 'soma', 'contagem'] }
+  ]},
+  'stackedBar': { label: '📊 Barras Empilhadas', sortField: 'sbCat', fields: [
+    { id: 'sbCat', label: 'Categoria Principal', type: 'cat' },
+    { id: 'sbSub', label: 'Subcategoria (empilhar)', type: 'cat' },
+    { id: 'sbValue', label: 'Valor Numérico', type: 'num' }
+  ]},
+  'radar': { label: '🕸️ Gráfico Radar', sortField: 'radarCat', fields: [
+    { id: 'radarCat', label: 'Categoria (rótulos)', type: 'cat' },
+    { id: 'radarVals', label: 'Variáveis Numéricas', type: 'num', multiple: true }
+  ]},
+  'doughnut': { label: '🍩 Gráfico Rosca', sortField: 'doughnutCat', fields: [{ id: 'doughnutCat', label: 'Categoria', type: 'cat' }]},
+  'polar': { label: '🌊 Gráfico Polar', sortField: 'polarCat', fields: [{ id: 'polarCat', label: 'Categoria', type: 'cat' }]}
+};
+
+// ============= UPLOAD =============
+function decodeText(buf) { try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); } }
+function detectSeparator(line) { let best = ',', bestN = 0; [';', '\t', ',', '|'].forEach(c => { const n = line.split(c).length - 1; if (n > bestN) { best = c; bestN = n; } }); return best; }
+function parseDelimited(text, sep) {
+  const rows = []; let row = [], field = '', inQ = false;
+  const pushRow = () => { row.push(field); field = ''; if (row.length > 1 || row[0].trim() !== '') rows.push(row); row = []; };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) { if (ch === '"') { if (text[i+1] === '"') { field += '"'; i++; } else inQ = false; } else field += ch; }
+    else if (ch === '"' && field === '') { inQ = true; }
+    else if (ch === sep) { row.push(field); field = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i+1] === '\n') i++; pushRow(); }
+    else field += ch;
+  }
+  if (field !== '' || row.length) pushRow();
+  return rows;
+}
+
+fileInput.addEventListener('change', function () {
+  const file = this.files[0]; if (!file) return;
+  currentFileName = file.name;
+  fileInfo.textContent = `📄 ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+  fileInfo.classList.add('show');
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    try {
+      let rows, format;
+      if (['xlsx', 'xls'].includes(ext)) {
+        const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        format = 'Excel';
+      } else {
+        const text = decodeText(ev.target.result).replace(/^\uFEFF/, '');
+        const firstLine = text.split(/\r?\n/).find(l => l.trim() !== '') || '';
+        const table = parseDelimited(text, detectSeparator(firstLine));
+        if (table.length < 2) { alert('Arquivo precisa ter cabeçalho + dados.'); return; }
+        const seen = {};
+        const headers = table[0].map((h, i) => { let name = h.trim() || `Coluna_${i+1}`; if (seen[name]) { seen[name]++; name = `${name}_${seen[name]}`; } else seen[name] = 1; return name; });
+        rows = table.slice(1).map(r => { const o = {}; headers.forEach((h, i) => { o[h] = (r[i] ?? '').trim(); }); return o; });
+        format = ext.toUpperCase();
+      }
+      const allCols = [], colSeen = new Set();
+      rows.forEach(r => Object.keys(r).forEach(k => { if (!colSeen.has(k)) { colSeen.add(k); allCols.push(k); } }));
+      if (rows.length === 0 || allCols.length === 0) { alert('Nenhum dado encontrado no arquivo.'); return; }
+      showImportModal(rows, format, allCols);
+    } catch (err) { alert('Erro ao ler o arquivo: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+const uploadArea = document.getElementById('uploadArea');
+uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.style.borderColor = 'var(--primary)'; });
+uploadArea.addEventListener('dragleave', () => { uploadArea.style.borderColor = 'var(--border)'; });
+uploadArea.addEventListener('drop', (e) => { e.preventDefault(); uploadArea.style.borderColor = 'var(--border)'; if (e.dataTransfer.files[0]) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); } });
+
+// ============= MODAL IMPORTAÇÃO =============
+function showImportModal(rows, format, columns) {
+  pendingImport = { rows, format, columns };
+  document.getElementById('importFileInfo').textContent = `📄 ${currentFileName} — ${rows.length.toLocaleString('pt-BR')} linhas × ${columns.length} colunas`;
+  document.getElementById('importRowLimit').value = '';
+  document.getElementById('importRowHint').textContent = `Máximo: ${rows.length.toLocaleString('pt-BR')} linhas`;
+  const list = document.getElementById('importColumnList');
+  list.innerHTML = '';
+  columns.forEach(c => {
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = c; cb.checked = true;
+    cb.addEventListener('change', updateColHint);
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(' ' + c));
+    list.appendChild(label);
+  });
+  updateColHint();
+  document.getElementById('importModal').classList.add('show');
+}
+function updateColHint() {
+  if (!pendingImport) return;
+  const total = pendingImport.columns.length;
+  const checked = document.querySelectorAll('#importColumnList input:checked').length;
+  document.getElementById('importColHint').textContent = `${checked} de ${total} selecionada(s)`;
+}
+function selectAllCols(state) { document.querySelectorAll('#importColumnList input').forEach(cb => cb.checked = state); updateColHint(); }
+function applyFirstNCols() {
+  const n = parseInt(document.getElementById('importColFirstN').value);
+  if (isNaN(n) || n < 1) { showToast('⚠️ Informe um número válido'); return; }
+  document.querySelectorAll('#importColumnList input').forEach((cb, i) => { cb.checked = i < n; });
+  updateColHint();
+}
+function confirmImport() {
+  if (!pendingImport) return;
+  const selectedCols = Array.from(document.querySelectorAll('#importColumnList input:checked')).map(cb => cb.value);
+  if (selectedCols.length === 0) { showToast('⚠️ Selecione ao menos uma coluna'); return; }
+  let rows = pendingImport.rows;
+  const limit = parseInt(document.getElementById('importRowLimit').value);
+  if (!isNaN(limit) && limit > 0) rows = rows.slice(0, Math.min(limit, rows.length));
+  rows = rows.map(r => { const o = {}; selectedCols.forEach(c => { o[c] = r[c] ?? ''; }); return o; });
+  const fmt2 = pendingImport.format;
+  closeImportModal();
+  processData(rows, fmt2);
+}
+function loadAll() { if (!pendingImport) return; const rows = pendingImport.rows; const fmt2 = pendingImport.format; closeImportModal(); processData(rows, fmt2); }
+function cancelImport() { closeImportModal(); fileInput.value = ''; fileInfo.classList.remove('show'); fileInfo.textContent = ''; }
+function closeImportModal() { document.getElementById('importModal').classList.remove('show'); pendingImport = null; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('importModal').classList.contains('show')) cancelImport(); });
+
+// ============= PROCESSADOR =============
+function processData(data, format) {
+  if (!data || data.length === 0) { alert('Nenhum dado encontrado no arquivo.'); return; }
+  const keys = [], seen = new Set();
+  data.forEach(r => Object.keys(r).forEach(k => { if (!seen.has(k)) { seen.add(k); keys.push(k); } }));
+  clearAllCharts(true);
+  fullData = data; header = keys; totalRowsCount = fullData.length; formatName = format;
+  colTypes = detectColTypes(fullData, header);
+  original = { data: fullData, header: [...header], colTypes: { ...colTypes } };
+  undoStack = []; cleanLog = []; workingData = [...fullData];
+  isSamplingActive = false;
+  samplingToggle.classList.remove('active');
+  samplingStatus.textContent = 'DESLIGADO'; samplingStatus.className = 'sampling-status inactive';
+  noData.style.display = 'none';
+  infoPanel.classList.add('show');
+  cleanPanel.classList.add('show');
+  analysisPanel.classList.add('show');
+  configPanel.classList.add('show');
+  document.getElementById('pivotPanel').classList.add('show');
+  resetPivotConfig();
+  refreshAll(false);
+  let msg = `✅ Dados carregados! ${fullData.length} registros de ${format}`;
+  const hasNum = header.some(c => colTypes[c] === 'num');
+  const hasCat = header.some(c => colTypes[c] === 'cat');
+  if (!hasNum || !hasCat) msg += ' ⚠️ Use os botões de mover entre as caixas.';
+  showToast(msg);
+  if (fullData.length > LARGE_DATA) {
+    setTimeout(() => showToast(`⚠️ Base grande (${fullData.length.toLocaleString('pt-BR')} linhas). Ative a amostragem antes de gerar gráficos.`), 1200);
+  }
+}
+function refreshAll(keep) { populateConfigs(keep); updateInfo(); updateDynamicFields(); renderCleaning(keep); syncPivotConfig(); }
+
+function updateInfo() {
+  totalRows.textContent = totalRowsCount.toLocaleString();
+  fileFormat.textContent = `📁 ${formatName} • ${header.length} colunas` + (original && original.data.length !== totalRowsCount ? ` • original: ${original.data.length.toLocaleString()} linhas` : '');
+  usedRows.textContent = workingData.length.toLocaleString();
+  const percent = ((workingData.length / totalRowsCount) * 100).toFixed(1);
+  if (workingData.length < totalRowsCount) usedRowsSub.innerHTML = `⚡ ${percent}% dos dados <span class="badge badge-warning">AMOSTRA</span>`;
+  else usedRowsSub.innerHTML = `✅ 100% dos dados <span class="badge badge-success">COMPLETO</span>`;
+  const selectedCat = Array.from(catCols.selectedOptions).map(o => o.value);
+  const selectedNum = Array.from(numCols.selectedOptions).map(o => o.value);
+  const totalCat = header.filter(c => colTypes[c] === 'cat').length;
+  const totalNum = header.filter(c => colTypes[c] === 'num').length;
+  catCount.textContent = totalCat; numCount.textContent = totalNum;
+  catList.textContent = `${selectedCat.length} selecionada(s)` + (selectedCat.length ? ': ' + selectedCat.join(', ') : '');
+  numList.textContent = `${selectedNum.length} selecionada(s)` + (selectedNum.length ? ': ' + selectedNum.join(', ') : '');
+}
+
+// ============= AMOSTRAGEM =============
+function toggleSampling() {
+  isSamplingActive = !isSamplingActive;
+  samplingToggle.classList.toggle('active', isSamplingActive);
+  samplingStatus.textContent = isSamplingActive ? 'LIGADO' : 'DESLIGADO';
+  samplingStatus.className = `sampling-status ${isSamplingActive ? 'active' : 'inactive'}`;
+  if (isSamplingActive) applySampling();
+  else { workingData = [...fullData]; updateInfo(); showToast(`🔄 Amostragem desligada. Usando ${workingData.length} registros`); }
+}
+function applySampling() {
+  if (!isSamplingActive) { showToast('⚠️ Ative a amostragem primeiro'); return; }
+  let size = parseInt(sampleSize.value);
+  if (isNaN(size) || size < 1) { showToast('⚠️ Digite um número válido'); return; }
+  if (size > fullData.length) { size = fullData.length; sampleSize.value = size; showToast(`⚠️ Ajustando para ${size} (máximo)`); }
+  const shuffled = [...fullData];
+  for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  workingData = shuffled.slice(0, size);
+  updateInfo();
+  showToast(`🎯 Amostra de ${workingData.length} registros aplicada!`);
+}
+
+// ============= POPULA CONFIGURAÇÕES =============
+function populateConfigs(keep) {
+  const prevCat = new Set(Array.from(catCols.selectedOptions).map(o => o.value));
+  const prevNum = new Set(Array.from(numCols.selectedOptions).map(o => o.value));
+  const fill = (sel, type, prev) => {
+    sel.innerHTML = '';
+    header.filter(c => colTypes[c] === type).forEach(col => {
+      const opt = document.createElement('option'); opt.value = col; opt.textContent = col;
+      opt.selected = keep ? prev.has(col) : true;
+      sel.appendChild(opt);
+    });
+  };
+  fill(catCols, 'cat', prevCat);
+  fill(numCols, 'num', prevNum);
+  if (chartType.options.length === 0) {
+    Object.entries(CHART_TYPES).forEach(([key, value]) => {
+      const opt = document.createElement('option'); opt.value = key; opt.textContent = value.label; chartType.appendChild(opt);
+    });
+  }
+}
+function moveSelected(from) {
+  const src = from === 'cat' ? catCols : numCols;
+  const to = from === 'cat' ? 'num' : 'cat';
+  const moved = Array.from(src.selectedOptions).map(o => o.value);
+  if (!moved.length) { showToast('⚠️ Selecione ao menos uma coluna'); return; }
+  moved.forEach(c => { colTypes[c] = to; });
+  refreshAll(true);
+  const dest = to === 'cat' ? catCols : numCols;
+  Array.from(dest.options).forEach(o => { if (moved.includes(o.value)) o.selected = true; });
+  updateInfo(); updateDynamicFields();
+  showToast(`🔀 ${moved.length} coluna(s) movida(s)`);
+}
+chartType.addEventListener('change', updateDynamicFields);
+catCols.addEventListener('change', () => { updateDynamicFields(); updateInfo(); });
+numCols.addEventListener('change', () => { updateDynamicFields(); updateInfo(); });
+
+// ============= CAMPOS DINÂMICOS =============
+function updateDynamicFields() {
+  const type = chartType.value; const config = CHART_TYPES[type]; if (!config) return;
+  const prevVals = {};
+  dynamicFields.querySelectorAll('select, input').forEach(el => {
+    prevVals[el.id] = el.multiple ? Array.from(el.selectedOptions).map(o => o.value) : el.value;
+  });
+  dynamicFields.innerHTML = '';
+  const container = document.createElement('div'); container.className = 'dynamic-fields';
+  const selectedCat = Array.from(catCols.selectedOptions).map(o => o.value);
+  const selectedNum = Array.from(numCols.selectedOptions).map(o => o.value);
+  const allCols = [...selectedCat, ...selectedNum];
+  config.fields.forEach(field => {
+    const group = document.createElement('div'); group.className = 'config-group';
+    const label = document.createElement('label'); label.textContent = field.label; group.appendChild(label);
+    if (field.type === 'select') {
+      const select = document.createElement('select'); select.id = field.id;
+      field.options.forEach(opt => { const option = document.createElement('option'); option.value = opt; option.textContent = opt.charAt(0).toUpperCase() + opt.slice(1); select.appendChild(option); });
+      group.appendChild(select);
+    } else if (field.type === 'number') {
+      const input = document.createElement('input'); input.type = 'number'; input.id = field.id; input.value = field.default || 10; input.min = 2; input.max = 50; group.appendChild(input);
+    } else {
+      const select = document.createElement('select'); select.id = field.id;
+      if (field.multiple) select.multiple = true;
+      let options = [];
+      if (field.type === 'any') options = allCols;
+      else if (field.type === 'cat') options = selectedCat;
+      else if (field.type === 'num') options = selectedNum;
+      if (options.length === 0) { const opt = document.createElement('option'); opt.value = ''; opt.textContent = '⚠️ Nenhuma coluna disponível'; select.appendChild(opt); }
+      else {
+        options.forEach(col => { const opt = document.createElement('option'); opt.value = col; opt.textContent = col; select.appendChild(opt); });
+        if (!field.multiple) select.value = options[0];
+      }
+      group.appendChild(select);
+    }
+    container.appendChild(group);
+  });
+  if (config.sortField) {
+    const group = document.createElement('div'); group.className = 'config-group';
+    const label = document.createElement('label'); label.textContent = '🔀 Ordem do Eixo X'; group.appendChild(label);
+    const select = document.createElement('select'); select.id = 'sortOrder';
+    [['original','Como vem nos dados'],['az','A → Z'],['za','Z → A'],['numAsc','0 → 9'],['numDesc','9 → 0'],['valueDesc','Maior → menor'],['valueAsc','Menor → maior']].forEach(([v,t]) => {
+      const opt = document.createElement('option'); opt.value = v; opt.textContent = t; select.appendChild(opt);
+    });
+    group.appendChild(select); container.appendChild(group);
+  }
+  dynamicFields.appendChild(container);
+  Object.entries(prevVals).forEach(([id, val]) => {
+    const el = document.getElementById(id); if (!el) return;
+    if (el.multiple) Array.from(el.options).forEach(o => { o.selected = val.includes(o.value); });
+    else if (el.tagName === 'INPUT' || Array.from(el.options).some(o => o.value === val)) el.value = val;
+  });
+}
+
+// ============= ORDENAÇÃO EIXO X =============
+function sortIndices(labels, values, sortOrder) {
+  const idx = labels.map((_, i) => i);
+  if (!sortOrder || sortOrder === 'original') return idx;
+  if (sortOrder === 'az') idx.sort((i, j) => String(labels[i]).localeCompare(String(labels[j]), 'pt-BR', { numeric: true }));
+  else if (sortOrder === 'za') idx.sort((i, j) => String(labels[j]).localeCompare(String(labels[i]), 'pt-BR', { numeric: true }));
+  else if (sortOrder === 'numAsc' || sortOrder === 'numDesc') {
+    const dir = sortOrder === 'numAsc' ? 1 : -1;
+    idx.sort((i, j) => {
+      const an = parseNum(labels[i]), bn = parseNum(labels[j]);
+      const aIsNum = !isNaN(an), bIsNum = !isNaN(bn);
+      if (aIsNum && bIsNum) return dir * (an - bn);
+      if (aIsNum) return -1; if (bIsNum) return 1;
+      return dir * String(labels[i]).localeCompare(String(labels[j]), 'pt-BR');
+    });
+  } else if (sortOrder === 'valueDesc') idx.sort((i, j) => (values[j] ?? 0) - (values[i] ?? 0));
+  else if (sortOrder === 'valueAsc') idx.sort((i, j) => (values[i] ?? 0) - (values[j] ?? 0));
+  return idx;
+}
+
+// ============= AUXILIARES =============
+const NULL_TOKENS = new Set(['na','n/a','nan','null','nulo','#n/a','-','--','s/d','n/d']);
+let tokensAsNull = true;
+function isNullish(v) {
+  if (v === undefined || v === null) return true;
+  if (typeof v === 'number') return Number.isNaN(v);
+  const s = String(v).trim();
+  if (s === '') return true;
+  return tokensAsNull && NULL_TOKENS.has(s.toLowerCase());
+}
+function parseNum(v) {
+  if (typeof v === 'number') return v;
+  if (v === undefined || v === null) return NaN;
+  const str = String(v);
+  if (str.trim() === '') return NaN;
+  const fast = Number(str);
+  if (!Number.isNaN(fast)) return fast;
+  let s = str.trim();
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  s = s.replace(/R\$|[$€£%\s]/g, '');
+  if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(s)) { const e = Number(s); return neg ? -e : e; }
+  if (!/^[+-]?[\d.,]*\d[\d.,]*$/.test(s)) return NaN;
+  const hasDot = s.includes('.'), hasComma = s.includes(',');
+  if (hasDot && hasComma) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (hasComma) s = (s.match(/,/g).length > 1) ? s.replace(/,/g, '') : s.replace(',', '.');
+  else if (hasDot && s.match(/\./g).length > 1) s = s.replace(/\./g, '');
+  const n = Number(s);
+  return Number.isNaN(n) ? NaN : (neg ? -n : n);
+}
+function isMissing(col, v) { if (isNullish(v)) return true; return colTypes[col] === 'num' && Number.isNaN(parseNum(v)); }
+function detectColTypes(rows, cols) {
+  const types = {};
+  const total = rows.length;
+  const sampleSize = Math.min(total, 10000);
+  const step = total / sampleSize;
+  cols.forEach(col => {
+    let nonNull = 0, numeric = 0;
+    for (let i = 0; i < sampleSize; i++) {
+      const v = rows[Math.floor(i * step)][col];
+      if (isNullish(v)) continue;
+      nonNull++;
+      if (!Number.isNaN(parseNum(v))) numeric++;
+    }
+    types[col] = (nonNull > 1 && numeric / nonNull >= 0.95) ? 'num' : 'cat';
+  });
+  return types;
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;','<': '&lt;','>': '&gt;','"': '&quot;',"'": '&#39;' }[ch])); }
+function getValues(col) {
+  const out = [];
+  for (const row of workingData) {
+    const v = parseNum(row[col]);
+    if (!isNaN(v)) out.push(v);
+  }
+  return out;
+}
+function getCatValues(col) {
+  const out = [];
+  for (const row of workingData) {
+    const v = row[col];
+    if (!isNullish(v)) out.push(String(v));
+  }
+  return out;
+}
+const fmt = n => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+// ============= GERAR GRÁFICO =============
+function generateChart() {
+  const type = chartType.value;
+  const config = CHART_TYPES[type];
+  if (!config) { showToast('⚠️ Selecione um tipo de gráfico'); return; }
+  const params = {};
+  config.fields.forEach(field => {
+    const el = document.getElementById(field.id); if (!el) return;
+    if (el.multiple) params[field.id] = Array.from(el.selectedOptions).map(o => o.value);
+    else params[field.id] = el.value;
+  });
+  if (config.sortField) {
+    const sortEl = document.getElementById('sortOrder');
+    if (sortEl) params.sortOrder = sortEl.value;
+  }
+  for (const [key, value] of Object.entries(params)) {
+    if (key === 'sortOrder') continue;
+    if (!value || (Array.isArray(value) && value.length === 0)) {
+      const f = config.fields.find(f => f.id === key);
+      showToast(`⚠️ Preencha: ${f ? f.label : key}`); return;
+    }
+  }
+  const cardId = 'chart_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  const cardEl = document.createElement('div');
+  cardEl.className = 'chart-card';
+  cardEl.dataset.chartId = cardId;
+  cardEl.innerHTML = `
+    <div class="chart-card-header">
+      <span class="chart-card-type">${config.label}</span>
+      <div class="chart-card-actions">
+        <button class="btn-icon" title="Mover para cima" onclick="moveChart('${cardId}', -1)">⬆️</button>
+        <button class="btn-icon" title="Mover para baixo" onclick="moveChart('${cardId}', 1)">⬇️</button>
+        <button class="btn-icon" title="Baixar PNG" onclick="downloadChart('${cardId}')">💾</button>
+        <button class="btn-icon" title="Excluir" onclick="deleteChart('${cardId}')">🗑️</button>
+      </div>
+    </div>
+    <div class="chart-card-fields" id="fields_${cardId}"></div>
+    <div class="chart-card-canvas"><canvas></canvas></div>
+    <div class="chart-card-stats"></div>
+  `;
+  chartsArea.appendChild(cardEl);
+  const canvas = cardEl.querySelector('canvas');
+  let result;
+  try {
+    switch (type) {
+      case 'bar': result = genBar(canvas, params); break;
+      case 'pie': result = genPie(canvas, params); break;
+      case 'line': result = genLine(canvas, params); break;
+      case 'scatter': result = genScatter(canvas, params); break;
+      case 'histogram': result = genHist(canvas, params); break;
+      case 'boxplot': result = genBox(canvas, params); break;
+      case 'groupedBar': result = genGrouped(canvas, params); break;
+      case 'stackedBar': result = genStacked(canvas, params); break;
+      case 'radar': result = genRadar(canvas, params); break;
+      case 'doughnut': result = genDoughnut(canvas, params); break;
+      case 'polar': result = genPolar(canvas, params); break;
+      default: showToast('⚠️ Tipo não implementado'); cardEl.remove(); return;
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('❌ Erro ao gerar gráfico: ' + err.message);
+    cardEl.remove();
+    return;
+  }
+  if (!result || !result.chart) { cardEl.remove(); return; }
+  buildChartFields(cardId, result.defaults);
+  if (result.stats) {
+    const statsEl = cardEl.querySelector('.chart-card-stats');
+    statsEl.innerHTML = result.stats;
+  }
+  chartCards.push({ id: cardId, chart: result.chart, canvas, element: cardEl, config: { type, params } });
+  setTimeout(() => cardEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  showToast('✅ Gráfico criado!');
+}
+
+function buildChartFields(cardId, defaults) {
+  const fieldsEl = document.getElementById('fields_' + cardId);
+  let html = '';
+  html += `<div class="chart-field chart-field-full">
+    <label>📝 Título do gráfico</label>
+    <input type="text" value="${escapeHtml(defaults.title)}" oninput="updateChartTitle('${cardId}', this.value)">
+    <label class="chart-toggle"><input type="checkbox" checked onchange="toggleTitle('${cardId}', this.checked)"> Mostrar título</label>
+  </div>`;
+  if (defaults.hasXAxis) {
+    html += `<div class="chart-field">
+      <label>↔️ Título eixo X</label>
+      <input type="text" value="${escapeHtml(defaults.xTitle)}" oninput="updateChartXTitle('${cardId}', this.value)">
+      <label class="chart-toggle"><input type="checkbox" ${defaults.showXAxisTitle !== false ? 'checked' : ''} onchange="toggleXAxisTitle('${cardId}', this.checked)"> Mostrar eixo X</label>
+    </div>`;
+  }
+  if (defaults.hasYAxis) {
+    html += `<div class="chart-field">
+      <label>↕️ Título eixo Y</label>
+      <input type="text" value="${escapeHtml(defaults.yTitle)}" oninput="updateChartYTitle('${cardId}', this.value)">
+      <label class="chart-toggle"><input type="checkbox" ${defaults.showYAxisTitle !== false ? 'checked' : ''} onchange="toggleYAxisTitle('${cardId}', this.checked)"> Mostrar eixo Y</label>
+    </div>`;
+  }
+  html += `<div class="chart-field">
+    <label>🏷️ Legenda</label>
+    <label class="chart-toggle"><input type="checkbox" ${defaults.showLegend ? 'checked' : ''} onchange="toggleLegend('${cardId}', this.checked)"> Mostrar legenda</label>
+  </div>`;
+  fieldsEl.innerHTML = html;
+}
+
+function findCard(id) { return chartCards.find(c => c.id === id); }
+function updateChartTitle(id, value) { const c = findCard(id); if (!c) return; c.chart.options.plugins.title.text = value; c.chart.update(); }
+function toggleTitle(id, show) { const c = findCard(id); if (!c) return; c.chart.options.plugins.title.display = show; c.chart.update(); }
+function updateChartXTitle(id, value) { const c = findCard(id); if (!c || !c.chart.options.scales?.x?.title) return; c.chart.options.scales.x.title.text = value; c.chart.update(); }
+function updateChartYTitle(id, value) { const c = findCard(id); if (!c || !c.chart.options.scales?.y?.title) return; c.chart.options.scales.y.title.text = value; c.chart.update(); }
+function toggleXAxisTitle(id, show) { const c = findCard(id); if (!c || !c.chart.options.scales?.x?.title) return; c.chart.options.scales.x.title.display = show; c.chart.update(); }
+function toggleYAxisTitle(id, show) { const c = findCard(id); if (!c || !c.chart.options.scales?.y?.title) return; c.chart.options.scales.y.title.display = show; c.chart.update(); }
+function toggleLegend(id, show) { const c = findCard(id); if (!c) return; c.chart.options.plugins.legend.display = show; c.chart.update(); }
+
+function moveChart(id, dir) {
+  const idx = chartCards.findIndex(c => c.id === id);
+  if (idx < 0) return;
+  const target = idx + dir;
+  if (target < 0 || target >= chartCards.length) return;
+  const card = chartCards[idx], targetCard = chartCards[target];
+  if (dir === -1) chartsArea.insertBefore(card.element, targetCard.element);
+  else chartsArea.insertBefore(targetCard.element, card.element);
+  chartCards.splice(idx, 1);
+  chartCards.splice(target, 0, card);
+}
+function deleteChart(id) {
+  const idx = chartCards.findIndex(c => c.id === id);
+  if (idx < 0) return;
+  if (!confirm('Excluir este gráfico?')) return;
+  chartCards[idx].chart.destroy();
+  chartCards[idx].element.remove();
+  chartCards.splice(idx, 1);
+  showToast('🗑️ Gráfico excluído');
+}
+function downloadChart(id) {
+  const card = findCard(id); if (!card) return;
+  const link = document.createElement('a');
+  link.download = `grafico_${Date.now()}.png`;
+  link.href = card.canvas.toDataURL('image/png');
+  link.click();
+  showToast('💾 Gráfico baixado!');
+}
+function downloadAllCharts() {
+  if (chartCards.length === 0) { showToast('⚠️ Nenhum gráfico para baixar'); return; }
+  chartCards.forEach((card, i) => {
+    setTimeout(() => {
+      const link = document.createElement('a');
+      link.download = `grafico_${i+1}_${Date.now()}.png`;
+      link.href = card.canvas.toDataURL('image/png');
+      link.click();
+    }, i * 300);
+  });
+  showToast(`💾 Baixando ${chartCards.length} gráfico(s)...`);
+}
+function clearAllCharts(silent) {
+  if (!silent && chartCards.length > 0 && !confirm(`Excluir todos os ${chartCards.length} gráfico(s)?`)) return;
+  chartCards.forEach(c => { try { c.chart.destroy(); } catch(e) {} c.element.remove(); });
+  chartCards = [];
+  if (!silent) showToast('🗑️ Todos os gráficos foram removidos');
+}
+
+
+// ============= FUNÇÕES DE GRÁFICO =============
+function genBar(canvas, params) {
+  const xCol = params.barX, yCol = params.barY, agg = params.barAgg || 'média';
+  const groups = new Map();
+  let totalSum = 0, totalCount = 0, totalMin = Infinity, totalMax = -Infinity;
+  for (const row of workingData) {
+    const catV = row[xCol];
+    if (isNullish(catV)) continue;
+    const k = String(catV);
+    if (!groups.has(k)) groups.set(k, { sum: 0, count: 0, min: Infinity, max: -Infinity });
+    const g = groups.get(k);
+    const n = parseNum(row[yCol]);
+    if (!isNaN(n)) {
+      g.sum += n; g.count++;
+      if (n < g.min) g.min = n;
+      if (n > g.max) g.max = n;
+      totalSum += n; totalCount++;
+      if (n < totalMin) totalMin = n;
+      if (n > totalMax) totalMax = n;
+    }
+  }
+  let cats = Array.from(groups.keys());
+  let data = cats.map(k => {
+    const g = groups.get(k);
+    if (agg === 'média') return g.count ? g.sum / g.count : 0;
+    if (agg === 'soma') return g.sum;
+    if (agg === 'contagem') return g.count;
+    if (agg === 'máximo') return g.count ? g.max : 0;
+    if (agg === 'mínimo') return g.count ? g.min : 0;
+    return 0;
+  });
+  const idx = sortIndices(cats, data, params.sortOrder);
+  cats = idx.map(i => cats[i]); data = idx.map(i => data[i]);
+  const pal = getPalette();
+  const title = `${agg.charAt(0).toUpperCase() + agg.slice(1)} de ${yCol} por ${xCol}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: { labels: cats, datasets: [{ label: `${agg} de ${yCol}`, data, backgroundColor: hexToRgba(pal[0], 0.7), borderColor: pal[0], borderWidth: 2, borderRadius: 6 }] },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: xCol, font: { size: 13, weight: '600' } } },
+        y: { beginAtZero: true, title: { display: true, text: `${agg} de ${yCol}`, font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  const stats = buildStatsHTML([yCol], { [yCol]: { sum: totalSum, count: totalCount, min: totalMin, max: totalMax } });
+  return { chart, defaults: { title, xTitle: xCol, yTitle: `${agg} de ${yCol}`, showLegend: false, hasXAxis: true, hasYAxis: true }, stats };
+}
+
+function genPie(canvas, params) {
+  const cat = params.pieCat;
+  const countsMap = getCategoryCounts(cat);
+  if (countsMap.size > 100) showToast(`⚠️ ${countsMap.size} categorias — considere gráfico de barras (pizza fica poluída).`);
+  let entries = Array.from(countsMap.entries());
+  let labels = entries.map(e => e[0]), values = entries.map(e => e[1]);
+  const idx = sortIndices(labels, values, params.sortOrder);
+  labels = idx.map(i => labels[i]); values = idx.map(i => values[i]);
+  const pal = paletteColors(labels.length);
+  const title = `Distribuição por ${cat}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'pie',
+    data: { labels, datasets: [{ data: values, backgroundColor: pal, borderWidth: 2, borderColor: '#fff' }] },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'bottom' } }
+    }
+  });
+  return { chart, defaults: { title, xTitle: '', yTitle: '', showLegend: true, hasXAxis: false, hasYAxis: false }, stats: null };
+}
+
+function genLine(canvas, params) {
+  const xCol = params.lineX, yCol = params.lineY;
+  let pairs = [];
+  for (const d of workingData) {
+    if (isNullish(d[xCol])) continue;
+    const y = parseNum(d[yCol]);
+    if (isNaN(y)) continue;
+    pairs.push({ x: d[xCol], y });
+  }
+  pairs.sort((p, q) => {
+    const pn = parseNum(p.x), qn = parseNum(q.x);
+    if (!isNaN(pn) && !isNaN(qn)) return pn - qn;
+    return String(p.x).localeCompare(String(q.x));
+  });
+  const sampled = sampleArray(pairs, SAMPLE_LIMIT_CHART);
+  let labels = sampled.map(p => String(p.x)), values = sampled.map(p => p.y);
+  const idx = sortIndices(labels, values, params.sortOrder);
+  labels = idx.map(i => labels[i]); values = idx.map(i => values[i]);
+  const pal = getPalette();
+  const title = `${yCol} ao longo de ${xCol}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: yCol, data: values, borderColor: pal[0], backgroundColor: hexToRgba(pal[0], 0.1), fill: true, tension: 0.3, pointRadius: sampled.length > 500 ? 0 : 3 }] },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: xCol, font: { size: 13, weight: '600' } } },
+        y: { beginAtZero: true, title: { display: true, text: yCol, font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  return { chart, defaults: { title, xTitle: xCol, yTitle: yCol, showLegend: false, hasXAxis: true, hasYAxis: true }, stats: buildStatsHTML([yCol]) };
+}
+
+function genScatter(canvas, params) {
+  const xCol = params.scatterX, yCol = params.scatterY;
+  const all = [];
+  for (const d of workingData) {
+    const x = parseNum(d[xCol]), y = parseNum(d[yCol]);
+    if (!isNaN(x) && !isNaN(y)) all.push({ x, y });
+  }
+  if (all.length < 3) { showToast('⚠️ Poucos dados para dispersão'); return null; }
+  const data = sampleArray(all, SAMPLE_LIMIT_CHART);
+  const n = data.length;
+  const sumX = data.reduce((s, d) => s + d.x, 0), sumY = data.reduce((s, d) => s + d.y, 0);
+  const sumXY = data.reduce((s, d) => s + d.x * d.y, 0), sumX2 = data.reduce((s, d) => s + d.x * d.x, 0);
+  const denom = n * sumX2 - sumX * sumX;
+  const slope = denom === 0 ? 0 : (n * sumXY - sumX * sumY) / denom;
+  const intercept = (sumY - slope * sumX) / n;
+  const xs = data.map(d => d.x);
+  const minX = safeMin(xs), maxX = safeMax(xs);
+  const regLine = [{ x: minX, y: slope * minX + intercept }, { x: maxX, y: slope * maxX + intercept }];
+  const pal = getPalette();
+  const title = `${yCol} vs ${xCol}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'scatter',
+    data: { datasets: [
+      { label: `Dados (${n.toLocaleString('pt-BR')}${all.length > n ? ` de ${all.length.toLocaleString('pt-BR')} amostrados` : ''})`, data, backgroundColor: pal[0], pointRadius: n > 2000 ? 2 : 4 },
+      { label: `y = ${slope.toFixed(3)}x + ${intercept.toFixed(3)}`, data: regLine, type: 'line', borderColor: '#ef4444', borderWidth: 2, pointRadius: 0, fill: false }
+    ]},
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'top' } },
+      scales: {
+        x: { title: { display: true, text: xCol, font: { size: 13, weight: '600' } } },
+        y: { title: { display: true, text: yCol, font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  const meanY = sumY / n;
+  const ssTot = data.reduce((s, d) => s + (d.y - meanY)**2, 0);
+  const ssRes = data.reduce((s, d) => s + (d.y - (slope * d.x + intercept))**2, 0);
+  const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
+  const stats = `<div class="stats-grid">
+    <div class="stat-card"><div class="label">Equação da reta</div><div class="value" style="font-size:1rem;">y = ${slope.toFixed(3)}x + ${intercept.toFixed(3)}</div><div class="sub">📐 Linha de regressão linear</div></div>
+    <div class="stat-card"><div class="label">R² (coef. de determinação)</div><div class="value">${r2.toFixed(4)}</div><div class="sub">📊 1.0 = ajuste perfeito · 0.0 = sem correlação</div></div>
+    <div class="stat-card"><div class="label">Pontos no gráfico</div><div class="value">${n.toLocaleString('pt-BR')}</div><div class="sub">${all.length > n ? `Amostra de ${all.length.toLocaleString('pt-BR')} registros válidos` : 'Todos os registros válidos'}</div></div>
+  </div>`;
+  return { chart, defaults: { title, xTitle: xCol, yTitle: yCol, showLegend: true, hasXAxis: true, hasYAxis: true }, stats };
+}
+
+function genHist(canvas, params) {
+  const col = params.histCol, bins = parseInt(params.histBins) || 10;
+  const vals = getValues(col);
+  if (vals.length < 2) return null;
+  let sum = 0, min = vals[0], max = vals[0];
+  for (const v of vals) { sum += v; if (v < min) min = v; if (v > max) max = v; }
+  const binWidth = (max - min) / bins || 1;
+  const counts = new Array(bins).fill(0);
+  for (const v of vals) {
+    let i = Math.floor((v - min) / binWidth);
+    if (i < 0) i = 0;
+    if (i >= bins) i = bins - 1;
+    counts[i]++;
+  }
+  const labels = [];
+  for (let i = 0; i < bins; i++) labels.push(`${(min + i * binWidth).toFixed(2)}-${(min + (i+1) * binWidth).toFixed(2)}`);
+  const pal = getPalette();
+  const title = `Distribuição de ${col}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Frequência', data: counts, backgroundColor: hexToRgba(pal[0], 0.7), borderColor: pal[0], borderWidth: 1.5 }] },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: col, font: { size: 13, weight: '600' } } },
+        y: { beginAtZero: true, title: { display: true, text: 'Frequência (contagem)', font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  const stats = buildStatsHTML([col], { [col]: { sum, count: vals.length, min, max } });
+  return { chart, defaults: { title, xTitle: col, yTitle: 'Frequência', showLegend: false, hasXAxis: true, hasYAxis: true }, stats };
+}
+
+function genBox(canvas, params) {
+  const col = params.boxCol;
+  const vals = getValues(col);
+  if (vals.length < 5) { showToast('⚠️ Poucos dados para boxplot'); return null; }
+  const sorted = [...vals].sort((a,b) => a-b);
+  const q1 = sorted[Math.floor(sorted.length * 0.25)];
+  const q2 = sorted[Math.floor(sorted.length * 0.5)];
+  const q3 = sorted[Math.floor(sorted.length * 0.75)];
+  const iqr = q3 - q1;
+  const lower = Math.max(sorted[0], q1 - 1.5 * iqr);
+  const upper = Math.min(sorted[sorted.length-1], q3 + 1.5 * iqr);
+  const outliers = vals.filter(v => v < lower || v > upper);
+  const pal = getPalette();
+  const title = `Boxplot de ${col}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'scatter',
+    data: { datasets: [
+      { label: 'Amplitude (min-max sem outliers)', data: [{x:1,y:lower},{x:1,y:upper}], type: 'line', borderColor: pal[0], borderWidth: 2, pointRadius: 0, showLine: true },
+      { label: 'Intervalo interquartil (Q1-Q3)', data: [{x:1,y:q1},{x:1,y:q3}], type: 'line', borderColor: pal[2], borderWidth: 5, pointRadius: 0, showLine: true },
+      { label: `Mediana: ${q2.toFixed(2)}`, data: [{x:1,y:q2}], backgroundColor: '#ef4444', pointRadius: 10, pointStyle: 'line' },
+      { label: `Outliers (${outliers.length})`, data: outliers.map(v => ({x:1,y:v})), backgroundColor: '#ef4444', pointRadius: 6 }
+    ]},
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'top' } },
+      scales: {
+        x: { display: false },
+        y: { title: { display: true, text: col, font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  const stats = `<div class="stats-grid">
+    <div class="stat-card"><div class="label">Mediana</div><div class="value">${q2.toFixed(2)}</div><div class="sub">50% dos valores ficam abaixo deste</div></div>
+    <div class="stat-card"><div class="label">Intervalo Q1-Q3</div><div class="value" style="font-size:1rem;">${q1.toFixed(2)} – ${q3.toFixed(2)}</div><div class="sub">Onde estão 50% dos valores centrais</div></div>
+    <div class="stat-card"><div class="label">Outliers</div><div class="value">${outliers.length}</div><div class="sub">Valores fora de Q1−1.5·IQR e Q3+1.5·IQR</div></div>
+  </div>`;
+  return { chart, defaults: { title, xTitle: '', yTitle: col, showLegend: true, hasXAxis: false, hasYAxis: true }, stats };
+}
+
+function genGrouped(canvas, params) {
+  const cat1 = params.gbCat1, cat2 = params.gbCat2, value = params.gbValue, agg = params.gbAgg || 'média';
+  const SEP = '\u0001';
+  const groups = new Map();
+  const cats2Set = new Set();
+  for (const row of workingData) {
+    const c1 = row[cat1], c2 = row[cat2];
+    if (isNullish(c1) || isNullish(c2)) continue;
+    const v = parseNum(row[value]);
+    if (isNaN(v)) continue;
+    const k1 = String(c1), k2 = String(c2);
+    cats2Set.add(k2);
+    const key = k1 + SEP + k2;
+    if (!groups.has(key)) groups.set(key, { sum: 0, count: 0 });
+    const g = groups.get(key); g.sum += v; g.count++;
+  }
+  const cats1 = [...new Set([...groups.keys()].map(k => k.split(SEP)[0]))];
+  const cats2 = [...cats2Set];
+  const cell = (c1, c2) => {
+    const g = groups.get(c1 + SEP + c2);
+    if (!g) return 0;
+    if (agg === 'média') return g.count ? g.sum / g.count : 0;
+    if (agg === 'soma') return g.sum;
+    return g.count;
+  };
+  const data = cats1.map(c1 => cats2.map(c2 => cell(c1, c2)));
+  const sortVals = data.map(row => row.reduce((a, b) => a + b, 0));
+  const idx = sortIndices(cats1, sortVals, params.sortOrder);
+  const cats1Sorted = idx.map(i => cats1[i]);
+  const dataSorted = idx.map(i => data[i]);
+  const pal = paletteColors(cats2.length);
+  const datasets = cats2.map((c2, i) => ({ label: c2, data: dataSorted.map(row => row[i]), backgroundColor: pal[i], borderRadius: 4 }));
+  const title = `${agg} de ${value} por ${cat1} e ${cat2}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: { labels: cats1Sorted, datasets },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'top' } },
+      scales: {
+        x: { title: { display: true, text: cat1, font: { size: 13, weight: '600' } } },
+        y: { beginAtZero: true, title: { display: true, text: `${agg} de ${value}`, font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  return { chart, defaults: { title, xTitle: cat1, yTitle: `${agg} de ${value}`, showLegend: true, hasXAxis: true, hasYAxis: true }, stats: null };
+}
+
+function genStacked(canvas, params) {
+  const cat = params.sbCat, sub = params.sbSub, value = params.sbValue;
+  const SEP = '\u0001';
+  const groups = new Map();
+  const subsSet = new Set();
+  for (const row of workingData) {
+    const c = row[cat], s = row[sub];
+    if (isNullish(c) || isNullish(s)) continue;
+    const v = parseNum(row[value]);
+    if (isNaN(v)) continue;
+    const kc = String(c), ks = String(s);
+    subsSet.add(ks);
+    const key = kc + SEP + ks;
+    if (!groups.has(key)) groups.set(key, { sum: 0 });
+    groups.get(key).sum += v;
+  }
+  const cats = [...new Set([...groups.keys()].map(k => k.split(SEP)[0]))];
+  const subs = [...subsSet];
+  const data = subs.map(ks => cats.map(kc => {
+    const g = groups.get(kc + SEP + ks);
+    return g ? g.sum : 0;
+  }));
+  const sortVals = cats.map((_, ci) => data.reduce((s, row) => s + row[ci], 0));
+  const idx = sortIndices(cats, sortVals, params.sortOrder);
+  const catsSorted = idx.map(i => cats[i]);
+  const dataSorted = data.map(row => idx.map(i => row[i]));
+  const pal = paletteColors(subs.length);
+  const datasets = subs.map((s, i) => ({ label: s, data: dataSorted[i], backgroundColor: pal[i], borderRadius: 2 }));
+  const title = `Soma de ${value} por ${cat} e ${sub}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: { labels: catsSorted, datasets },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'top' } },
+      scales: {
+        x: { stacked: true, title: { display: true, text: cat, font: { size: 13, weight: '600' } } },
+        y: { stacked: true, beginAtZero: true, title: { display: true, text: `Soma de ${value}`, font: { size: 13, weight: '600' } } }
+      }
+    }
+  });
+  return { chart, defaults: { title, xTitle: cat, yTitle: `Soma de ${value}`, showLegend: true, hasXAxis: true, hasYAxis: true }, stats: null };
+}
+
+function genRadar(canvas, params) {
+  const cat = params.radarCat, numVals = params.radarVals || [];
+  if (numVals.length < 2) { showToast('⚠️ Selecione pelo menos 2 variáveis numéricas'); return null; }
+  const groups = new Map();
+  for (const row of workingData) {
+    const c = row[cat];
+    if (isNullish(c)) continue;
+    const k = String(c);
+    if (!groups.has(k)) {
+      const m = {};
+      numVals.forEach(nc => { m[nc] = { sum: 0, n: 0 }; });
+      groups.set(k, m);
+    }
+    const g = groups.get(k);
+    for (const nc of numVals) {
+      const v = parseNum(row[nc]);
+      if (!isNaN(v)) { g[nc].sum += v; g[nc].n++; }
+    }
+  }
+  const cats = [...groups.keys()];
+  const pal = paletteColors(numVals.length);
+  const datasetsRaw = numVals.map(nc => ({
+    label: nc,
+    data: cats.map(c => {
+      const g = groups.get(c)[nc];
+      return g.n ? g.sum / g.n : 0;
+    })
+  }));
+  const sortVals = cats.map((_, ci) => datasetsRaw.reduce((s, ds) => s + (ds.data[ci] || 0), 0));
+  const idx = sortIndices(cats, sortVals, params.sortOrder);
+  const catsSorted = idx.map(i => cats[i]);
+  const datasets = datasetsRaw.map((ds, i) => ({
+    label: ds.label,
+    data: idx.map(j => ds.data[j]),
+    backgroundColor: hexToRgba(pal[i], 0.2),
+    borderColor: pal[i],
+    pointBackgroundColor: pal[i],
+    borderWidth: 2
+  }));
+  const title = `Comparação de variáveis por ${cat}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'radar',
+    data: { labels: catsSorted, datasets },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'top' } },
+      scales: { r: { beginAtZero: true } }
+    }
+  });
+  return { chart, defaults: { title, xTitle: '', yTitle: '', showLegend: true, hasXAxis: false, hasYAxis: false }, stats: null };
+}
+
+function genDoughnut(canvas, params) {
+  const cat = params.doughnutCat;
+  const countsMap = getCategoryCounts(cat);
+  let entries = Array.from(countsMap.entries());
+  let labels = entries.map(e => e[0]), values = entries.map(e => e[1]);
+  const idx = sortIndices(labels, values, params.sortOrder);
+  labels = idx.map(i => labels[i]); values = idx.map(i => values[i]);
+  const pal = paletteColors(labels.length);
+  const title = `Distribuição por ${cat}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: values, backgroundColor: pal, borderWidth: 2, borderColor: '#fff' }] },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'bottom' } }
+    }
+  });
+  return { chart, defaults: { title, xTitle: '', yTitle: '', showLegend: true, hasXAxis: false, hasYAxis: false }, stats: null };
+}
+
+function genPolar(canvas, params) {
+  const cat = params.polarCat;
+  const countsMap = getCategoryCounts(cat);
+  let entries = Array.from(countsMap.entries());
+  let labels = entries.map(e => e[0]), values = entries.map(e => e[1]);
+  const idx = sortIndices(labels, values, params.sortOrder);
+  labels = idx.map(i => labels[i]); values = idx.map(i => values[i]);
+  const pal = paletteColors(labels.length);
+  const title = `Distribuição por ${cat}`;
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'polarArea',
+    data: { labels, datasets: [{ data: values, backgroundColor: pal, borderWidth: 2 }] },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: title, font: { size: 16, weight: 'bold' }, padding: { bottom: 15 } }, legend: { display: true, position: 'bottom' } }
+    }
+  });
+  return { chart, defaults: { title, xTitle: '', yTitle: '', showLegend: true, hasXAxis: false, hasYAxis: false }, stats: null };
+}
+
+function buildStatsHTML(cols, precomputed) {
+  precomputed = precomputed || {};
+  let html = '<div class="stats-grid">';
+  cols.forEach(col => {
+    let s = precomputed[col];
+    if (!s) {
+      s = { sum: 0, count: 0, min: Infinity, max: -Infinity };
+      for (const row of workingData) {
+        const v = parseNum(row[col]);
+        if (isNaN(v)) continue;
+        s.sum += v; s.count++;
+        if (v < s.min) s.min = v;
+        if (v > s.max) s.max = v;
+      }
+    }
+    if (s.count === 0) {
+      html += `<div class="stat-card"><div class="label">${escapeHtml(col)}</div><div class="value" style="font-size:0.9rem;">—</div><div class="sub">Sem valores numéricos válidos</div></div>`;
+      return;
+    }
+    const mean = s.sum / s.count;
+    html += `<div class="stat-card">
+      <div class="label">${escapeHtml(col)}</div>
+      <div class="value">${mean.toFixed(2)}</div>
+      <div class="sub">📊 <b>Média</b> de ${s.count.toLocaleString('pt-BR')} registros válidos</div>
+      <div class="sub">📉 Mín ${s.min.toFixed(2)} · 📈 Máx ${s.max.toFixed(2)}</div>
+    </div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+// ============= RESUMO =============
+function showSummary() {
+  const selectedCat = Array.from(catCols.selectedOptions).map(o => o.value);
+  const selectedNum = Array.from(numCols.selectedOptions).map(o => o.value);
+  let msg = '📋 RESUMO DOS DADOS\n\n';
+  msg += `📌 Total: ${fullData.length} registros\n`;
+  msg += `📌 Em uso: ${workingData.length} registros\n\n🏷️ CATEGÓRICAS:\n`;
+  selectedCat.forEach(col => { const m = getCategoryCounts(col); msg += `  ${col}: ${m.size} categorias\n`; });
+  msg += '\n🔢 NUMÉRICAS:\n';
+  selectedNum.forEach(col => {
+    const vals = getValues(col); if (!vals.length) return;
+    const mean = vals.reduce((a,b) => a+b, 0) / vals.length;
+    msg += `  ${col}: média=${mean.toFixed(2)}, mín=${safeMin(vals).toFixed(2)}, máx=${safeMax(vals).toFixed(2)}, n=${vals.length}\n`;
+  });
+  alert(msg);
+  showToast('📋 Resumo exibido!');
+}
+
+// ============= LIMPEZA =============
+const cleanPanel = document.getElementById('cleanPanel');
+const cleanCols = document.getElementById('cleanCols');
+const diagTable = document.getElementById('diagTable');
+const diagSummary = document.getElementById('diagSummary');
+const cleanHistory = document.getElementById('cleanHistory');
+const nullMethod = document.getElementById('nullMethod');
+const nullConst = document.getElementById('nullConst');
+const outlierResult = document.getElementById('outlierResult');
+nullMethod.addEventListener('change', () => { nullConst.style.display = nullMethod.value === 'const' ? 'block' : 'none'; });
+document.getElementById('tokensAsNull').addEventListener('change', function () { tokensAsNull = this.checked; renderCleaning(true); });
+const selectedCleanCols = () => Array.from(cleanCols.selectedOptions).map(o => o.value);
+function quantile(sorted, p) { const idx = (sorted.length - 1) * p; const lo = Math.floor(idx), hi = Math.ceil(idx); return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo); }
+
+function colStats(col, sample) {
+  const isNum = colTypes[col] === 'num';
+  let nulls = 0; const freq = new Map(); const nums = [];
+  let rows = fullData;
+  let scale = 1;
+  if (sample && fullData.length > 20000) {
+    const sz = 10000;
+    const st = fullData.length / sz;
+    rows = new Array(sz);
+    for (let i = 0; i < sz; i++) rows[i] = fullData[Math.floor(i * st)];
+    scale = fullData.length / rows.length;
+  }
+  for (const r of rows) {
+    const v = r[col];
+    if (isMissing(col, v)) { nulls++; continue; }
+    const k = isNum ? parseNum(v) : String(v);
+    if (isNum) nums.push(k);
+    freq.set(k, (freq.get(k) || 0) + 1);
+  }
+  const nullsScaled = sample && scale > 1 ? Math.round(nulls * scale) : nulls;
+  let mode = null, modeCount = 0;
+  freq.forEach((c, k) => { if (c > modeCount) { mode = k; modeCount = c; } });
+  let summary = '—', mean = null, median = null;
+  if (isNum && nums.length) {
+    let sum = 0, min = Infinity, max = -Infinity;
+    nums.forEach(n => { sum += n; if (n < min) min = n; if (n > max) max = n; });
+    mean = sum / nums.length;
+    median = quantile([...nums].sort((x,y) => x-y), 0.5);
+    summary = `média ${fmt(mean)} · mediana ${fmt(median)} · mín ${fmt(min)} · máx ${fmt(max)}`;
+  } else if (!isNum && modeCount) {
+    const label = String(mode).length > 30 ? String(mode).slice(0, 30) + '…' : mode;
+    summary = `moda: "${label}" (${modeCount}x)` + (sample && scale > 1 ? ' [amostra]' : '');
+  }
+  return { nulls: nullsScaled, unique: freq.size, mode, modeCount, mean, median, summary };
+}
+function dedupe(rows) {
+  const seen = new Set(); const keep = [];
+  for (const r of rows) {
+    const k = rowKey(r);
+    if (!seen.has(k)) { seen.add(k); keep.push(r); }
+  }
+  return keep;
+}
+
+function renderCleaning(keep) {
+  if (!fullData.length) return;
+  const useSample = fullData.length > 50000;
+  const stats = {}; header.forEach(c => { stats[c] = colStats(c, useSample); });
+  let html = '<thead><tr><th>Coluna</th><th>Tipo</th><th>Nulos</th><th>% nulos</th><th>Únicos</th><th>Resumo</th></tr></thead><tbody>';
+  let totalNulls = 0, colsWithNulls = 0;
+  header.forEach(c => {
+    const s = stats[c]; const pct = s.nulls / fullData.length * 100;
+    totalNulls += s.nulls; if (s.nulls > 0) colsWithNulls++;
+    const isNum = colTypes[c] === 'num';
+    html += `<tr><td><b>${escapeHtml(c)}</b></td><td><span class="tag ${isNum ? 'tag-num' : 'tag-cat'}">${isNum ? 'num' : 'cat'}</span></td><td class="num">${s.nulls.toLocaleString('pt-BR')}</td><td><span class="nullbar"><span style="width:${Math.min(100, pct)}%"></span></span>${pct.toFixed(1)}%</td><td class="num">${s.unique.toLocaleString('pt-BR')}</td><td>${escapeHtml(s.summary)}</td></tr>`;
+  });
+  diagTable.innerHTML = html + '</tbody>';
+  let dups = 0;
+  if (fullData.length <= 500000) dups = fullData.length - dedupe(fullData).length;
+  diagSummary.textContent = `${fullData.length.toLocaleString('pt-BR')} linhas • ${header.length} colunas • ${totalNulls.toLocaleString('pt-BR')} células nulas em ${colsWithNulls} coluna(s)` + (useSample ? ' (nulos estimados por amostra)' : '') + (fullData.length <= 500000 ? ` • ${dups.toLocaleString('pt-BR')} linha(s) duplicada(s)` : ' • duplicatas: use "Remover duplicadas"');
+  const prev = new Set(selectedCleanCols());
+  cleanCols.innerHTML = '';
+  header.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.dataset.nulls = stats[c].nulls;
+    opt.textContent = `${c} — ${stats[c].nulls} nulo(s) [${colTypes[c]}]`;
+    opt.selected = (keep && prev.size) ? prev.has(c) : stats[c].nulls > 0;
+    cleanCols.appendChild(opt);
+  });
+  cleanHistory.innerHTML = cleanLog.length ? cleanLog.map(m => `<li>${escapeHtml(m)}</li>`).join('') : '<li class="muted">Nenhuma operação aplicada ainda.</li>';
+}
+function selectCleanCols(mode) {
+  Array.from(cleanCols.options).forEach(o => {
+    const c = o.value;
+    o.selected = mode === 'all' ? true : mode === 'none' ? false : mode === 'num' ? colTypes[c] === 'num' : Number(o.dataset.nulls) > 0;
+  });
+}
+function pushUndo() { undoStack.push({ data: fullData, header: [...header], types: { ...colTypes }, log: [...cleanLog] }); if (undoStack.length > 15) undoStack.shift(); }
+function recomputeWorking() {
+  if (isSamplingActive) {
+    let size = parseInt(sampleSize.value); if (isNaN(size) || size < 1) size = 1000;
+    size = Math.min(size, fullData.length);
+    const shuffled = [...fullData];
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    workingData = shuffled.slice(0, size);
+  } else { workingData = [...fullData]; }
+}
+function afterChange(message) { totalRowsCount = fullData.length; recomputeWorking(); refreshAll(true); showToast(message); }
+function commitClean(newData, newHeader, message) {
+  if (newData.length === 0) { showToast('⚠️ A operação removeria todas as linhas'); return false; }
+  pushUndo(); fullData = newData;
+  if (newHeader) { header = newHeader; Object.keys(colTypes).forEach(c => { if (!header.includes(c)) delete colTypes[c]; }); }
+  cleanLog.push(message); afterChange('🧹 ' + message); return true;
+}
+function undoClean() {
+  const s = undoStack.pop();
+  if (!s) { showToast('ℹ️ Nada para desfazer'); return; }
+  fullData = s.data; header = s.header; colTypes = s.types; cleanLog = s.log;
+  afterChange('↩️ Última operação desfeita');
+}
+function restoreOriginal() {
+  if (!original) return;
+  if (fullData === original.data && !cleanLog.length) { showToast('ℹ️ Já está como no original'); return; }
+  pushUndo(); fullData = original.data; header = [...original.header]; colTypes = { ...original.colTypes }; cleanLog = [];
+  afterChange('♻️ Dados originais restaurados');
+}
+
+function applyNullTreatment() {
+  const cols = selectedCleanCols();
+  if (!cols.length) { showToast('⚠️ Selecione ao menos uma coluna'); return; }
+  const method = nullMethod.value; const constRaw = nullConst.value.trim();
+  if (method === 'drop_rows') {
+    const kept = fullData.filter(r => !cols.some(c => isMissing(c, r[c])));
+    const removed = fullData.length - kept.length;
+    if (removed === 0) { showToast('ℹ️ Nenhuma linha com nulo'); return; }
+    commitClean(kept, null, `Excluídas ${removed} linha(s) com nulo em: ${cols.join(', ')}`);
+    return;
+  }
+  if (method === 'const' && constRaw === '') { showToast('⚠️ Digite o valor fixo'); return; }
+  const rows = fullData.map(r => ({ ...r }));
+  const skipped = [], detail = []; let filled = 0;
+  cols.forEach(col => {
+    const isNum = colTypes[col] === 'num'; let n = 0;
+    if (method === 'ffill' || method === 'bfill') {
+      let last, have = false; const idxs = rows.map((_, i) => i);
+      if (method === 'bfill') idxs.reverse();
+      idxs.forEach(i => {
+        const v = rows[i][col];
+        if (isMissing(col, v)) { if (have) { rows[i][col] = last; n++; } }
+        else { last = v; have = true; }
+      });
+    } else {
+      let value; const valid = [];
+      fullData.forEach(r => { if (!isMissing(col, r[col])) valid.push(isNum ? parseNum(r[col]) : String(r[col])); });
+      if (method === 'zero') { if (!isNum) { skipped.push(col); return; } value = 0; }
+      else if (method === 'mean' || method === 'median') {
+        if (!isNum || !valid.length) { skipped.push(col); return; }
+        value = method === 'mean' ? valid.reduce((a,b) => a+b, 0) / valid.length : quantile([...valid].sort((a,b) => a-b), 0.5);
+      } else if (method === 'mode') {
+        if (!valid.length) { skipped.push(col); return; }
+        const freq = new Map(); valid.forEach(v => freq.set(v, (freq.get(v) || 0) + 1));
+        let best = 0; freq.forEach((c, k) => { if (c > best) { best = c; value = k; } });
+      } else if (method === 'const') {
+        if (isNum) { const num = parseNum(constRaw); if (Number.isNaN(num)) { skipped.push(col); return; } value = num; }
+        else value = constRaw;
+      }
+      rows.forEach(r => { if (isMissing(col, r[col])) { r[col] = value; n++; } });
+    }
+    if (n) { filled += n; detail.push(`${col} (${n})`); }
+  });
+  if (filled === 0) { showToast(skipped.length ? `⚠️ Método incompatível com: ${skipped.join(', ')}` : 'ℹ️ Nenhum nulo encontrado'); return; }
+  const labels = { zero: 'Nulos → 0', mean: 'Nulos → média', median: 'Nulos → mediana', mode: 'Nulos → moda', const: `Nulos → "${constRaw}"`, ffill: 'Nulos → valor anterior', bfill: 'Nulos → valor seguinte' };
+  commitClean(rows, null, `${labels[method]}: ${filled} célula(s) em ${detail.join(', ')}` + (skipped.length ? ` — ignoradas: ${skipped.join(', ')}` : ''));
+}
+
+function removeDuplicates() {
+  const kept = dedupe(fullData);
+  const removed = fullData.length - kept.length;
+  if (removed === 0) { showToast('ℹ️ Não há duplicatas'); return; }
+  commitClean(kept, null, `Removidas ${removed} linha(s) duplicada(s)`);
+}
+function dropColumns(cols, message) {
+  if (cols.length >= header.length) { showToast('⚠️ Isso removeria todas as colunas'); return; }
+  const rows = fullData.map(r => { const o = { ...r }; cols.forEach(c => delete o[c]); return o; });
+  commitClean(rows, header.filter(c => !cols.includes(c)), message);
+}
+function dropSparseColumns() {
+  const limit = parseFloat(document.getElementById('sparseLimit').value);
+  if (isNaN(limit) || limit <= 0 || limit > 100) { showToast('⚠️ Informe 1-100'); return; }
+  const cols = header.filter(c => colStats(c, false).nulls / fullData.length * 100 >= limit);
+  if (!cols.length) { showToast(`ℹ️ Nenhuma coluna com ≥ ${limit}% de nulos`); return; }
+  dropColumns(cols, `Excluídas ${cols.length} coluna(s) com ≥ ${limit}% de nulos: ${cols.join(', ')}`);
+}
+function dropSelectedColumns() {
+  const cols = selectedCleanCols();
+  if (!cols.length) { showToast('⚠️ Selecione colunas alvo'); return; }
+  dropColumns(cols, `Excluídas colunas: ${cols.join(', ')}`);
+}
+function standardizeText() {
+  const mode = document.getElementById('caseMode').value;
+  const cols = header.filter(c => colTypes[c] === 'cat');
+  let changed = 0;
+  const rows = fullData.map(r => {
+    const o = { ...r };
+    cols.forEach(c => {
+      const v = o[c]; if (typeof v !== 'string') return;
+      let s = v.replace(/\s+/g, ' ').trim();
+      if (mode === 'upper') s = s.toUpperCase();
+      else if (mode === 'lower') s = s.toLowerCase();
+      else if (mode === 'title') s = s.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+      if (s !== v) { o[c] = s; changed++; }
+    });
+    return o;
+  });
+  if (!changed) { showToast('ℹ️ Nada a padronizar'); return; }
+  const names = { keep: 'espaços extras', upper: 'MAIÚSCULAS', lower: 'minúsculas', title: 'Primeira Maiúscula' };
+  commitClean(rows, null, `Texto padronizado (${names[mode]}): ${changed} célula(s)`);
+}
+function treatOutliers() {
+  const cols = selectedCleanCols().filter(c => colTypes[c] === 'num');
+  if (!cols.length) { showToast('⚠️ Selecione colunas numéricas'); return; }
+  const k = parseFloat(document.getElementById('iqrK').value) || 1.5;
+  const mode = document.getElementById('outlierMode').value;
+  const limits = {};
+  cols.forEach(c => {
+    const vals = fullData.map(r => parseNum(r[c])).filter(v => !isNaN(v)).sort((a,b) => a-b);
+    if (vals.length < 4) return;
+    const q1 = quantile(vals, 0.25), q3 = quantile(vals, 0.75), iqr = q3 - q1;
+    limits[c] = [q1 - k * iqr, q3 + k * iqr];
+  });
+  const counts = {};
+  Object.keys(limits).forEach(c => {
+    const [lo, hi] = limits[c];
+    counts[c] = fullData.filter(r => { const v = parseNum(r[c]); return !isNaN(v) && (v < lo || v > hi); }).length;
+  });
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const resume = Object.keys(counts).map(c => `${c}: ${counts[c]} (corte ${fmt(limits[c][0])} a ${fmt(limits[c][1])})`).join(' • ');
+  outlierResult.textContent = resume || 'Colunas com poucos dados.';
+  if (mode === 'count') { showToast(`📈 ${total} outlier(s) — detalhe abaixo do botão`); return; }
+  if (total === 0) { showToast('ℹ️ Nenhum outlier'); return; }
+  if (mode === 'remove') {
+    const kept = fullData.filter(r => !Object.keys(limits).some(c => { const v = parseNum(r[c]); return !isNaN(v) && (v < limits[c][0] || v > limits[c][1]); }));
+    commitClean(kept, null, `Excluídas ${fullData.length - kept.length} linha(s) com outlier: ${resume}`);
+  } else {
+    const rows = fullData.map(r => ({ ...r }));
+    rows.forEach(r => Object.keys(limits).forEach(c => {
+      const v = parseNum(r[c]); if (isNaN(v)) return;
+      if (v < limits[c][0]) r[c] = limits[c][0]; else if (v > limits[c][1]) r[c] = limits[c][1];
+    }));
+    commitClean(rows, null, `Outliers limitados: ${resume}`);
+  }
+}
+function exportRows() {
+  return fullData.map(r => {
+    const o = {};
+    header.forEach(c => { const v = r[c]; o[c] = isMissing(c, v) ? '' : (colTypes[c] === 'num' ? parseNum(v) : v); });
+    return o;
+  });
+}
+function baseName() { return (currentFileName.replace(/\.[^.]+$/, '') || 'dados') + '_limpo'; }
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function exportCSV() {
+  const rows = exportRows();
+  const esc = v => { const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? ''); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [header.map(esc).join(';')].concat(rows.map(r => header.map(c => esc(r[c])).join(';')));
+  download(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), baseName() + '.csv');
+  showToast('💾 CSV baixado!');
+}
+function exportExcel() {
+  const ws = XLSX.utils.json_to_sheet(exportRows(), { header });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Dados');
+  XLSX.writeFile(wb, baseName() + '.xlsx');
+  showToast('📗 Excel baixado!');
+}
+
+// ============= PRÉ-ANÁLISE =============
+function filterCategoricalColumns() {
+  const analyzed = [], rejected = [];
+  for (const col of header) {
+    if (colTypes[col] !== 'cat') continue;
+    const counts = new Map();
+    let total = 0;
+    for (const row of workingData) {
+      const v = row[col];
+      if (isNullish(v)) continue;
+      const k = String(v);
+      counts.set(k, (counts.get(k) || 0) + 1);
+      total++;
+    }
+    if (total === 0) { rejected.push({ col, reason: 'todos os valores vazios' }); continue; }
+    const uniqueCount = counts.size;
+    let maxCount = 0, dominant = null;
+    counts.forEach((c, k) => { if (c > maxCount) { maxCount = c; dominant = k; } });
+    const maxPct = maxCount / total * 100;
+    if (maxPct > 95) {
+      rejected.push({ col, reason: `${maxPct.toFixed(1)}% em "${dominant}" (categoria dominante)` });
+    } else if (uniqueCount === total) {
+      rejected.push({ col, reason: 'todos os valores são únicos (1:1)' });
+    } else {
+      analyzed.push({ col, counts, total, uniqueCount, maxPct });
+    }
+  }
+  return { analyzed, rejected };
+}
+
+function runAnalysis() {
+  if (!workingData.length) { showToast('⚠️ Carregue dados primeiro'); return; }
+  const threshold = parseFloat(document.getElementById('analysisThreshold').value) || 15;
+  const { analyzed, rejected } = filterCategoricalColumns();
+  const allNumCols = header.filter(c => colTypes[c] === 'num');
+  let html = '';
+  html += '<div class="analysis-section">';
+  html += '<h4>📋 Colunas categóricas analisadas</h4>';
+  if (analyzed.length === 0) html += '<p class="muted">Nenhuma coluna passou no filtro de granularidade.</p>';
+  else {
+    html += '<ul class="analysis-cols">';
+    analyzed.forEach(a => { html += `<li>✅ <b>${escapeHtml(a.col)}</b> <span class="hint">(${a.uniqueCount} categorias · maior: ${a.maxPct.toFixed(1)}%)</span></li>`; });
+    html += '</ul>';
+  }
+  html += '</div>';
+  if (rejected.length) {
+    html += '<div class="analysis-section rejected"><h4>⏭️ Colunas não analisadas</h4><ul class="analysis-cols">';
+    rejected.forEach(r => { html += `<li>• <b>${escapeHtml(r.col)}</b> — <span class="hint">${escapeHtml(r.reason)}</span></li>`; });
+    html += '</ul></div>';
+  }
+
+  // Pré-parse numérico uma única vez
+  const numMatrix = new Array(workingData.length);
+  for (let i = 0; i < workingData.length; i++) {
+    const row = workingData[i];
+    const m = new Array(allNumCols.length);
+    for (let j = 0; j < allNumCols.length; j++) m[j] = parseNum(row[allNumCols[j]]);
+    numMatrix[i] = m;
+  }
+
+  const insights = [];
+  for (const catCol of analyzed) {
+    const catGroups = new Map();
+    for (let i = 0; i < workingData.length; i++) {
+      const catVal = workingData[i][catCol.col];
+      if (isNullish(catVal)) continue;
+      const k = String(catVal);
+      if (!catGroups.has(k)) {
+        const agg = new Array(allNumCols.length);
+        for (let j = 0; j < allNumCols.length; j++) agg[j] = { sum: 0, n: 0 };
+        catGroups.set(k, agg);
+      }
+      const g = catGroups.get(k);
+      const m = numMatrix[i];
+      for (let j = 0; j < allNumCols.length; j++) {
+        if (!isNaN(m[j])) { g[j].sum += m[j]; g[j].n++; }
+      }
+    }
+    const keys = [...catGroups.keys()];
+    if (keys.length < 2) continue;
+    for (let j = 0; j < allNumCols.length; j++) {
+      const numCol = allNumCols[j];
+      const means = {};
+      for (const k of keys) { const g = catGroups.get(k)[j]; if (g.n > 0) means[k] = g.sum / g.n; }
+      const refKeys = Object.keys(means);
+      if (refKeys.length < 2) continue;
+      const reference = refKeys.reduce((s, k) => s + means[k], 0) / refKeys.length;
+      if (Math.abs(reference) < 0.0001) continue;
+      for (const k of refKeys) {
+        const dev = (means[k] - reference) / Math.abs(reference) * 100;
+        if (Math.abs(dev) >= threshold) {
+          insights.push({ catCol: catCol.col, catValue: k, numCol, mean: means[k], reference, deviation: dev, n: catGroups.get(k)[j].n });
+        }
+      }
+    }
+  }
+
+  const byCol = {};
+  insights.forEach(ins => { if (!byCol[ins.catCol]) byCol[ins.catCol] = []; byCol[ins.catCol].push(ins); });
+  const CAP = 30; const capped = [];
+  for (const colName of Object.keys(byCol)) {
+    const colIns = byCol[colName].sort((a, b) => Math.abs(b.deviation) - Math.abs(a.deviation));
+    for (const ins of colIns) { if (capped.length >= CAP) break; capped.push(ins); }
+    if (capped.length >= CAP) break;
+  }
+  if (capped.length === 0) html += '<div class="analysis-section"><p class="muted">Nenhum destaque encontrado acima do threshold de ' + threshold + '%.</p></div>';
+  else {
+    html += '<div class="analysis-section">';
+    html += `<h4>🎯 Destaques encontrados (${capped.length}${insights.length > CAP ? ` de ${insights.length}` : ''})</h4>`;
+    let currentCol = null;
+    for (const ins of capped) {
+      if (ins.catCol !== currentCol) {
+        if (currentCol !== null) html += '</div>';
+        html += `<div class="insight-group"><h5>📌 ${escapeHtml(ins.catCol)}</h5>`;
+        currentCol = ins.catCol;
+      }
+      const dir = ins.deviation > 0 ? '🔺' : '🔻';
+      const sign = ins.deviation > 0 ? '+' : '';
+      const cls = ins.deviation > 0 ? 'up' : 'down';
+      html += `<div class="insight-item ${cls}">
+        <span class="insight-icon">${dir}</span>
+        <span class="insight-text">
+          <b>"${escapeHtml(ins.catValue)}"</b> destoa em <b>${escapeHtml(ins.numCol)}</b> — <b>${sign}${ins.deviation.toFixed(1)}%</b>
+          <span class="insight-detail">Média do grupo: ${fmt(ins.mean)} · Referência: ${fmt(ins.reference)} · n=${ins.n}</span>
+        </span>
+      </div>`;
+    }
+    if (currentCol !== null) html += '</div>';
+    html += '</div>';
+  }
+  html += `<div class="analysis-footer"><span class="muted">Threshold: ${threshold}% · ${workingData.length.toLocaleString('pt-BR')} registros · ${allNumCols.length} numéricas · gerado em ${new Date().toLocaleString('pt-BR')}</span></div>`;
+  analysisOutput.innerHTML = html;
+  lastAnalysisText = generateAnalysisText(analyzed, rejected, capped, threshold, allNumCols.length, insights.length);
+  showToast(`🔍 Análise concluída! ${capped.length} destaque(s).`);
+}
+
+function generateAnalysisText(analyzed, rejected, capped, threshold, numColsCount, totalInsights) {
+  const lines = [];
+  lines.push('═══════════════════════════════════════════');
+  lines.push('  🧠 PRÉ-ANÁLISE — INSIGHTS AUTOMÁTICOS');
+  lines.push('═══════════════════════════════════════════');
+  lines.push('');
+  lines.push(`Threshold de desvio: ${threshold}%`);
+  lines.push(`Registros analisados: ${workingData.length.toLocaleString('pt-BR')}`);
+  lines.push(`Colunas numéricas: ${numColsCount}`);
+  lines.push(`Gerado em: ${new Date().toLocaleString('pt-BR')}`);
+  lines.push('');
+  lines.push('───────────────────────────────────────────');
+  lines.push('📋 COLUNAS CATEGÓRICAS ANALISADAS');
+  lines.push('───────────────────────────────────────────');
+  if (analyzed.length === 0) lines.push('Nenhuma coluna passou no filtro de granularidade.');
+  else analyzed.forEach(a => lines.push(`  ✅ ${a.col} (${a.uniqueCount} categorias, maior: ${a.maxPct.toFixed(1)}%)`));
+  lines.push('');
+  if (rejected.length) {
+    lines.push('───────────────────────────────────────────');
+    lines.push('⏭️  COLUNAS NÃO ANALISADAS');
+    lines.push('───────────────────────────────────────────');
+    rejected.forEach(r => lines.push(`  • ${r.col} — ${r.reason}`));
+    lines.push('');
+  }
+  lines.push('───────────────────────────────────────────');
+  lines.push(`🎯 DESTAQUES ENCONTRADOS (${capped.length}${totalInsights > capped.length ? ` de ${totalInsights}` : ''})`);
+  lines.push('───────────────────────────────────────────');
+  if (capped.length === 0) lines.push('  Nenhum destaque acima do threshold.');
+  else {
+    let cur = null;
+    for (const ins of capped) {
+      if (ins.catCol !== cur) { cur = ins.catCol; lines.push(''); lines.push(`📌 ${cur}`); }
+      const dir = ins.deviation > 0 ? '🔺 ACIMA ' : '🔻 ABAIXO';
+      const sign = ins.deviation > 0 ? '+' : '';
+      lines.push(`  ${dir} · "${ins.catValue}" em ${ins.numCol}: ${sign}${ins.deviation.toFixed(1)}%`);
+      lines.push(`     média do grupo: ${fmt(ins.mean)} · referência: ${fmt(ins.reference)} · n=${ins.n}`);
+    }
+  }
+  lines.push('');
+  lines.push('═══════════════════════════════════════════');
+  return lines.join('\n');
+}
+
+function copyAnalysis() {
+  if (!lastAnalysisText) { showToast('⚠️ Rode a análise primeiro'); return; }
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(lastAnalysisText).then(() => showToast('📋 Análise copiada!')).catch(() => showToast('❌ Não foi possível copiar'));
+  } else showToast('⚠️ Clipboard não disponível');
+}
+function downloadAnalysis() {
+  if (!lastAnalysisText) { showToast('⚠️ Rode a análise primeiro'); return; }
+  const blob = new Blob([lastAnalysisText], { type: 'text/plain;charset=utf-8' });
+  download(blob, `analise_${Date.now()}.txt`);
+  showToast('💾 Análise baixada!');
+}
+
+// ============= TABELA DINÂMICA (PIVOT) =============
+const AGGS = {
+  sum:           { label: 'Soma',            short: 'Σ' },
+  count:         { label: 'Contagem',        short: '#' },
+  distinctCount: { label: 'Contagem Única',  short: '#∅' },
+  min:           { label: 'Mínimo',          short: 'min' },
+  max:           { label: 'Máximo',          short: 'max' },
+  mean:          { label: 'Média',           short: 'μ' },
+  median:        { label: 'Mediana',         short: 'med' }
+};
+
+function resetPivotConfig() {
+  pivotConfig = { rows: [], columns: [], values: [] };
+  lastPivotData = null;
+  renderPivotZones();
+  const out = document.getElementById('pivotResult');
+  if (out) out.innerHTML = '<p class="muted">Configure os campos e clique em "Gerar Tabela".</p>';
+}
+function syncPivotConfig() {
+  pivotConfig.rows = pivotConfig.rows.filter(c => header.includes(c));
+  pivotConfig.columns = pivotConfig.columns.filter(c => header.includes(c));
+  pivotConfig.values = pivotConfig.values.filter(v => header.includes(v.col));
+  renderPivotZones();
+}
+function renderPivotZones() {
+  const allCols = header;
+  const renderChips = (zoneId, addId, zone, isValues) => {
+    const chipsEl = document.getElementById(zoneId);
+    const addEl = document.getElementById(addId);
+    if (!chipsEl || !addEl) return;
+    const fields = pivotConfig[zone];
+    if (isValues) {
+      chipsEl.innerHTML = fields.map((v, i) => `
+        <span class="pivot-chip">
+          ${escapeHtml(v.col)}
+          <select onchange="changePivotAgg(${i}, this.value)">
+            ${Object.entries(AGGS).map(([k, a]) => `<option value="${k}" ${v.agg === k ? 'selected' : ''}>${a.label}</option>`).join('')}
+          </select>
+          <button onclick="removePivotField('${zone}', ${i})" title="Remover">×</button>
+        </span>`).join('');
+    } else {
+      chipsEl.innerHTML = fields.map((c, i) =>
+        `<span class="pivot-chip">${escapeHtml(c)} <button onclick="removePivotField('${zone}', ${i})" title="Remover">×</button></span>`
+      ).join('');
+    }
+    const used = isValues ? fields.map(v => v.col) : fields;
+    const avail = allCols.filter(c => !used.includes(c));
+    addEl.innerHTML = '<option value="">+ Adicionar campo...</option>' +
+      avail.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    addEl.value = '';
+  };
+  renderChips('pivotRowsChips', 'pivotRowsAdd', 'rows', false);
+  renderChips('pivotColsChips', 'pivotColsAdd', 'columns', false);
+  renderChips('pivotValsChips', 'pivotValsAdd', 'values', true);
+}
+function addPivotField(zone, col) {
+  if (!col) return;
+  if (zone === 'values') {
+    if (pivotConfig.values.some(v => v.col === col)) return;
+    pivotConfig.values.push({ col, agg: 'sum' });
+  } else {
+    if (pivotConfig[zone].includes(col)) return;
+    pivotConfig[zone].push(col);
+  }
+  renderPivotZones();
+}
+function removePivotField(zone, idx) { pivotConfig[zone].splice(idx, 1); renderPivotZones(); }
+function changePivotAgg(idx, agg) { pivotConfig.values[idx].agg = agg; }
+
+function aggregateValues(values, distinct, agg) {
+  if (agg === 'count') return values.length;
+  if (agg === 'distinctCount') return distinct.size;
+  if (values.length === 0) return null;
+  if (agg === 'sum') return values.reduce((a, b) => a + b, 0);
+  if (agg === 'min') return safeMin(values);
+  if (agg === 'max') return safeMax(values);
+  if (agg === 'mean') return values.reduce((a, b) => a + b, 0) / values.length;
+  if (agg === 'median') {
+    const s = [...values].sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  return null;
+}
+
+function buildPivotTable() {
+  if (!workingData.length) { showToast('⚠️ Carregue dados primeiro'); return; }
+  if (pivotConfig.values.length === 0) { showToast('⚠️ Adicione ao menos um campo em Valores'); return; }
+  const rowFields = pivotConfig.rows, colFields = pivotConfig.columns, valueFields = pivotConfig.values;
+  const KEY_SEP = '\u0001';
+  const getKey = (row, fields) => fields.length === 0 ? '__ALL__' : fields.map(f => String(row[f] ?? '')).join(KEY_SEP);
+  const rowKeys = new Set(), colKeys = new Set();
+  const cellsData = {};
+  for (const row of workingData) {
+    const rk = getKey(row, rowFields), ck = getKey(row, colFields);
+    rowKeys.add(rk); colKeys.add(ck);
+    if (!cellsData[rk]) cellsData[rk] = {};
+    if (!cellsData[rk][ck]) cellsData[rk][ck] = {};
+    for (const vf of valueFields) {
+      if (!cellsData[rk][ck][vf.col]) cellsData[rk][ck][vf.col] = { values: [], distinct: new Set() };
+      const raw = row[vf.col];
+      if (vf.agg === 'count' || vf.agg === 'distinctCount') {
+        if (!isNullish(raw)) { cellsData[rk][ck][vf.col].values.push(String(raw)); cellsData[rk][ck][vf.col].distinct.add(String(raw)); }
+      } else {
+        const n = parseNum(raw);
+        if (!isNaN(n)) cellsData[rk][ck][vf.col].values.push(n);
+      }
+    }
+  }
+  const rowLabels = new Map(); rowKeys.forEach(rk => rowLabels.set(rk, rowFields.length === 0 ? ['Total'] : rk.split(KEY_SEP)));
+  const colLabels = new Map(); colKeys.forEach(ck => colLabels.set(ck, colFields.length === 0 ? ['Total'] : ck.split(KEY_SEP)));
+  const getCell = (rk, ck, vf) => { const c = cellsData[rk]?.[ck]?.[vf.col]; if (!c) return null; return aggregateValues(c.values, c.distinct, vf.agg); };
+  const getRowAgg = (rk, vf) => { let vals = [], distinct = new Set(); colKeys.forEach(ck => { const c = cellsData[rk]?.[ck]?.[vf.col]; if (c) { vals.push(...c.values); c.distinct.forEach(d => distinct.add(d)); } }); return aggregateValues(vals, distinct, vf.agg); };
+  const getColAgg = (ck, vf) => { let vals = [], distinct = new Set(); rowKeys.forEach(rk => { const c = cellsData[rk]?.[ck]?.[vf.col]; if (c) { vals.push(...c.values); c.distinct.forEach(d => distinct.add(d)); } }); return aggregateValues(vals, distinct, vf.agg); };
+  const getGrand = (vf) => { let vals = [], distinct = new Set(); rowKeys.forEach(rk => colKeys.forEach(ck => { const c = cellsData[rk]?.[ck]?.[vf.col]; if (c) { vals.push(...c.values); c.distinct.forEach(d => distinct.add(d)); } })); return aggregateValues(vals, distinct, vf.agg); };
+
+  let rowKeyArr = Array.from(rowKeys);
+  const sortMode = document.getElementById('pivotSort').value;
+  if (sortMode === 'totalDesc' || sortMode === 'totalAsc') {
+    const sortBy = valueFields[0]; const totals = {};
+    rowKeyArr.forEach(rk => { const v = getRowAgg(rk, sortBy); totals[rk] = (typeof v === 'number') ? v : -Infinity; });
+    rowKeyArr.sort((a, b) => sortMode === 'totalDesc' ? totals[b] - totals[a] : totals[a] - totals[b]);
+  } else if (sortMode === 'label') {
+    rowKeyArr.sort((a, b) => rowLabels.get(a).join(' ').localeCompare(rowLabels.get(b).join(' '), 'pt-BR', { numeric: true }));
+  }
+  const topN = parseInt(document.getElementById('pivotTopN').value);
+  if (!isNaN(topN) && topN > 0) rowKeyArr = rowKeyArr.slice(0, topN);
+
+  const showTotals = document.getElementById('pivotShowTotals').checked;
+  const colKeyArr = Array.from(colKeys);
+  const fmtVal = v => v === null ? '—' : (typeof v === 'number' ? fmt(v) : String(v));
+
+  let html = '<div class="pivot-table-wrap"><table class="pivot-table">';
+  if (valueFields.length > 1) {
+    html += '<thead><tr><th rowspan="2" class="pivot-corner">' + (rowFields.join(' / ') || 'Total') + '</th>';
+    colKeyArr.forEach(ck => html += `<th colspan="${valueFields.length}" class="pivot-col-group">${escapeHtml(colLabels.get(ck).join(' / '))}</th>`);
+    if (showTotals) html += `<th colspan="${valueFields.length}" class="pivot-col-group pivot-total-col">Total</th>`;
+    html += '</tr><tr>';
+    colKeyArr.forEach(() => valueFields.forEach(vf => html += `<th class="pivot-val-header">${AGGS[vf.agg].short} ${escapeHtml(vf.col)}</th>`));
+    if (showTotals) valueFields.forEach(vf => html += `<th class="pivot-val-header pivot-total-col">${AGGS[vf.agg].short} ${escapeHtml(vf.col)}</th>`);
+    html += '</tr></thead>';
+  } else {
+    html += '<thead><tr><th>' + (rowFields.join(' / ') || 'Total') + '</th>';
+    colKeyArr.forEach(ck => html += `<th>${escapeHtml(colLabels.get(ck).join(' / '))}</th>`);
+    if (showTotals) html += '<th class="pivot-total-col">Total</th>';
+    html += '</tr></thead>';
+  }
+  html += '<tbody>';
+  rowKeyArr.forEach(rk => {
+    html += `<tr><td class="pivot-row-header">${escapeHtml(rowLabels.get(rk).join(' / '))}</td>`;
+    colKeyArr.forEach(ck => valueFields.forEach(vf => html += `<td class="num">${fmtVal(getCell(rk, ck, vf))}</td>`));
+    if (showTotals) valueFields.forEach(vf => html += `<td class="num pivot-total-col">${fmtVal(getRowAgg(rk, vf))}</td>`);
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  if (showTotals) {
+    html += '<tfoot><tr><td class="pivot-row-header pivot-total-col">Total</td>';
+    colKeyArr.forEach(ck => valueFields.forEach(vf => html += `<td class="num pivot-total-col">${fmtVal(getColAgg(ck, vf))}</td>`));
+    valueFields.forEach(vf => html += `<td class="num pivot-total-col pivot-grand">${fmtVal(getGrand(vf))}</td>`);
+    html += '</tr></tfoot>';
+  }
+  html += '</table></div>';
+  lastPivotData = { rowFields, colFields, valueFields, rowKeyArr, colKeyArr, rowLabels, colLabels, getCell, getRowAgg, getColAgg, getGrand, showTotals, fmtVal };
+  document.getElementById('pivotResult').innerHTML = html;
+  showToast('✅ Tabela dinâmica gerada!');
+}
+
+function exportPivotCSV() {
+  if (!lastPivotData) { showToast('⚠️ Gere uma tabela primeiro'); return; }
+  const { rowFields, colFields, valueFields, rowKeyArr, colKeyArr, rowLabels, colLabels, getCell, getRowAgg, getColAgg, getGrand, showTotals, fmtVal } = lastPivotData;
+  const esc = v => { const s = String(v ?? ''); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [];
+  const multiVals = valueFields.length > 1;
+  if (multiVals) {
+    const h1 = [rowFields.join(' / ')];
+    colKeyArr.forEach(ck => valueFields.forEach(() => h1.push(colLabels.get(ck).join(' / '))));
+    if (showTotals) valueFields.forEach(() => h1.push('Total'));
+    lines.push(h1.map(esc).join(';'));
+    const h2 = [''];
+    colKeyArr.forEach(() => valueFields.forEach(vf => h2.push(`${AGGS[vf.agg].short} ${vf.col}`)));
+    if (showTotals) valueFields.forEach(vf => h2.push(`${AGGS[vf.agg].short} ${vf.col}`));
+    lines.push(h2.map(esc).join(';'));
+  } else {
+    const h = [rowFields.join(' / ')];
+    colKeyArr.forEach(ck => h.push(colLabels.get(ck).join(' / ')));
+    if (showTotals) h.push('Total');
+    lines.push(h.map(esc).join(';'));
+  }
+  rowKeyArr.forEach(rk => {
+    const line = [rowLabels.get(rk).join(' / ')];
+    colKeyArr.forEach(ck => valueFields.forEach(vf => line.push(fmtVal(getCell(rk, ck, vf)))));
+    if (showTotals) valueFields.forEach(vf => line.push(fmtVal(getRowAgg(rk, vf))));
+    lines.push(line.map(esc).join(';'));
+  });
+  if (showTotals) {
+    const line = ['Total'];
+    colKeyArr.forEach(ck => valueFields.forEach(vf => line.push(fmtVal(getColAgg(ck, vf)))));
+    valueFields.forEach(vf => line.push(fmtVal(getGrand(vf))));
+    lines.push(line.map(esc).join(';'));
+  }
+  download(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `pivot_${Date.now()}.csv`);
+  showToast('💾 CSV exportado!');
+}
+
+function copyPivot() {
+  const table = document.querySelector('#pivotResult .pivot-table');
+  if (!table) { showToast('⚠️ Gere uma tabela primeiro'); return; }
+  const rows = table.querySelectorAll('tr');
+  const lines = [];
+  rows.forEach(tr => {
+    const cells = tr.querySelectorAll('th, td');
+    const expanded = [];
+    Array.from(cells).forEach(c => {
+      const span = parseInt(c.getAttribute('colspan') || '1');
+      for (let i = 0; i < span; i++) expanded.push(c.textContent.trim());
+    });
+    lines.push(expanded.join('\t'));
+  });
+  const text = lines.join('\n');
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => showToast('📋 Tabela copiada!')).catch(() => showToast('❌ Não foi possível copiar'));
+  } else showToast('⚠️ Clipboard não disponível');
+}
+
+// ============= UTILIDADES =============
+function toggleTheme() { document.body.classList.toggle('dark'); showToast(document.body.classList.contains('dark') ? '🌓 Tema escuro' : '🌓 Tema claro'); }
+function resetAll() {
+  clearAllCharts(true);
+  configPanel.classList.remove('show'); cleanPanel.classList.remove('show'); analysisPanel.classList.remove('show');
+  document.getElementById('pivotPanel').classList.remove('show');
+  undoStack = []; cleanLog = []; original = null; colTypes = {}; lastAnalysisText = '';
+  infoPanel.classList.remove('show'); noData.style.display = 'block';
+  fileInfo.classList.remove('show'); fileInput.value = '';
+  fullData = []; workingData = []; header = [];
+  isSamplingActive = false;
+  samplingToggle.classList.remove('active');
+  samplingStatus.textContent = 'DESLIGADO'; samplingStatus.className = 'sampling-status inactive';
+  analysisOutput.innerHTML = '<p class="muted">Clique em "Analisar agora" para gerar os insights automáticos.</p>';
+  resetPivotConfig();
+  showToast('🔄 Tudo resetado');
+}
+function showToast(msg) {
+  toast.textContent = msg; toast.classList.add('show');
+  clearTimeout(toast._timer); toast._timer = setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// ============= INIT PALETAS =============
+(function initPalettes() {
+  const sel = document.getElementById('colorPalette');
+  Object.entries(PALETTES).forEach(([key, p]) => { const opt = document.createElement('option'); opt.value = key; opt.textContent = p.name; sel.appendChild(opt); });
+  updatePalettePreview();
+})();
+</script>
+</body>
+</html>
