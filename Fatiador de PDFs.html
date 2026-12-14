@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fatiador de PDF</title>
+
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<style>
+:root{
+  --bg:#0f172a; --card:#1e293b; --card2:#273449; --txt:#e2e8f0; --muted:#94a3b8;
+  --accent:#38bdf8; --green:#22c55e;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+     background:var(--bg);color:var(--txt);padding:24px}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 6px}
+p.sub{color:var(--muted);margin:0 0 22px;font-size:.9rem}
+.card{background:var(--card);border:1px solid #334155;border-radius:14px;padding:18px;margin-bottom:18px}
+.card h2{font-size:1.05rem;margin:0 0 12px}
+input[type=file]{display:block;width:100%;padding:10px;background:var(--card2);
+  border:1px dashed #475569;border-radius:10px;color:var(--txt);font-size:.9rem;cursor:pointer}
+input[type=file]::file-selector-button{background:var(--accent);color:#04202e;border:none;
+  padding:7px 12px;border-radius:8px;font-weight:600;cursor:pointer;margin-right:10px}
+input[type=text]{padding:10px;background:var(--card2);border:1px solid #475569;
+  border-radius:10px;color:var(--txt);font-size:.9rem}
+button{background:var(--accent);color:#04202e;border:none;padding:10px 16px;border-radius:10px;
+  font-weight:700;cursor:pointer;font-size:.9rem}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.green{background:var(--green);color:#052e16}
+button.ghost{background:#334155;color:var(--txt)}
+button.small{padding:4px 10px;font-size:.78rem;background:#334155;color:var(--txt)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.status{font-size:.85rem;color:var(--muted);margin-top:12px;min-height:1.2em}
+.status.err{color:#fca5a5}
+.status.ok{color:#86efac}
+.hint{font-size:.78rem;color:var(--muted);margin-top:6px}
+
+.thumbs{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));
+  gap:10px;
+  margin-top:10px;
+  max-height:520px;
+  overflow-y:auto;
+  padding:6px;
+  border:1px solid #334155;
+  border-radius:10px;
+  background:#0b1220;
+}
+.thumb{
+  position:relative;
+  background:var(--card2);
+  border:2px solid transparent;
+  border-radius:8px;
+  padding:6px;
+  cursor:pointer;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  transition:border-color .15s, background .15s;
+  user-select:none;
+}
+.thumb:hover{background:#334155}
+.thumb.selected{border-color:var(--green);background:#14351f}
+.thumb .slot{
+  width:100%;
+  aspect-ratio:3/4;
+  background:#0b1220;
+  border-radius:6px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  font-size:.75rem;
+  color:var(--muted);
+}
+.thumb .slot canvas{max-width:100%;max-height:100%;display:block}
+.thumb .num{font-size:.72rem;color:var(--muted);font-weight:600}
+.thumb.selected .num{color:#86efac}
+.thumb .check{
+  position:absolute;
+  top:6px;right:6px;
+  width:20px;height:20px;
+  border-radius:50%;
+  background:#0f172a;
+  border:2px solid #475569;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.7rem;
+  color:transparent;
+}
+.thumb.selected .check{
+  background:var(--green);
+  border-color:var(--green);
+  color:#052e16;
+}
+
+.merge-item{
+  background:#0b1220;
+  border:1px solid #334155;
+  border-radius:10px;
+  padding:12px;
+  margin-top:10px;
+}
+.merge-item .head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:8px;
+}
+.merge-item .head .name{
+  flex:1;
+  font-size:.9rem;
+  font-weight:600;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.merge-item .head .count{font-size:.75rem;color:var(--muted);margin-right:4px}
+.merge-item .head button{padding:4px 9px;font-size:.8rem;background:#334155;color:var(--txt)}
+.merge-item .head button.del{background:#7f1d1d;color:#fecaca}
+.merge-item .subbar{
+  display:flex;
+  gap:6px;
+  margin-bottom:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.merge-item .sel-count{
+  font-size:.78rem;
+  color:var(--muted);
+  margin-left:4px;
+}
+.merge-item .thumbs{max-height:280px;margin-top:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>📄 Fatiador de PDF</h1>
+<p class="sub">Separe, selecione e junte páginas de PDF — tudo no seu navegador, nada sai do seu computador.</p>
+
+<!-- ================= SEPARAR ================= -->
+<div class="card">
+  <h2>✂️ Separar PDF</h2>
+  <input type="file" id="splitInput" accept="application/pdf">
+  <div id="splitInfo" class="hint"></div>
+
+  <div class="row" style="margin-top:10px">
+    <button id="clearSplit" class="ghost" disabled>Limpar importação</button>
+  </div>
+
+  <div id="splitControls" style="display:none">
+    <div class="row" style="margin-top:14px">
+      <input type="text" id="ranges"
+             placeholder="Selecionar por intervalos: ex. 1-3, 5, 8-10"
+             style="flex:1;min-width:220px">
+      <button id="applyRanges" class="ghost">Selecionar intervalos</button>
+      <button id="selectAll" class="ghost">Todas</button>
+      <button id="selectNone" class="ghost">Nenhuma</button>
+    </div>
+
+    <div class="hint" id="selCount">Nenhuma página selecionada.</div>
+
+    <div class="thumbs" id="splitThumbs"></div>
+
+    <div class="row">
+      <button id="downloadOnePdf" class="green" disabled>Baixar selecionadas em 1 PDF</button>
+      <button id="downloadZipPages" disabled>Baixar cada página (ZIP)</button>
+      <button id="downloadZipRanges" disabled>Baixar por intervalos (ZIP)</button>
+    </div>
+    <div id="splitStatus" class="status"></div>
+  </div>
+</div>
+
+<!-- ================= JUNTAR ================= -->
+<div class="card">
+  <h2>🔗 Juntar PDFs</h2>
+  <input type="file" id="mergeInput" accept="application/pdf" multiple>
+  <div class="hint">
+    A ordem dos blocos abaixo é a ordem final. Use ↑ ↓ para reordenar os arquivos.
+    Clique nas miniaturas para escolher quais páginas entram no PDF final.
+  </div>
+
+  <div class="row" style="margin-top:10px">
+    <button id="mergeSelectAll" class="ghost" disabled>Todas as páginas</button>
+    <button id="mergeSelectNone" class="ghost" disabled>Nenhuma página</button>
+    <button id="clearMerge" class="ghost" disabled>Limpar importação</button>
+  </div>
+
+  <div id="mergeList"></div>
+
+  <div class="hint" id="mergeSummary"></div>
+
+  <div class="row">
+    <button id="mergeBtn" class="green" disabled>Baixar PDF</button>
+  </div>
+  <div id="mergeStatus" class="status"></div>
+</div>
+
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const { PDFDocument } = PDFLib;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+/* ---------- utilidades ---------- */
+function download(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const baseName = n => n.replace(/\.pdf$/i, '');
+function setStatus(el, msg, cls=''){ el.textContent = msg; el.className = 'status ' + cls; }
+
+/* ---------- miniaturas com lazy render ---------- */
+const thumbObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries){
+    if (entry.isIntersecting){
+      const slot = entry.target;
+      thumbObserver.unobserve(slot);
+      renderSlot(slot);
+    }
+  }
+}, { rootMargin: '250px' });
+
+async function renderSlot(slot){
+  const { pdfPage, maxWidth } = slot._job;
+  try {
+    const base = pdfPage.getViewport({ scale: 1 });
+    const scale = Math.max(0.1, maxWidth / base.width);
+    const vp = pdfPage.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width  = Math.round(vp.width);
+    canvas.height = Math.round(vp.height);
+    const ctx = canvas.getContext('2d');
+    await pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+    slot.innerHTML = '';
+    slot.appendChild(canvas);
+  } catch (e) {
+    slot.textContent = '⚠️';
+  }
+}
+
+function enqueueThumb(slot, pdfPage, maxWidth = 140){
+  slot._job = { pdfPage, maxWidth };
+  slot.textContent = '...';
+  thumbObserver.observe(slot);
+}
+
+/* ====================================================
+   SEPARAR
+   ==================================================== */
+const splitState = {
+  file: null,
+  pdfjsDoc: null,
+  bytes: null,
+  pageCount: 0,
+  selected: new Set(),
+  slots: []
+};
+
+$('#splitInput').addEventListener('change', async e => {
+  const file = e.target.files[0] || null;
+  const info = $('#splitInfo');
+  info.textContent = '';
+  $('#splitControls').style.display = 'none';
+  $('#splitThumbs').innerHTML = '';
+
+  if (splitState.pdfjsDoc){ try { splitState.pdfjsDoc.destroy(); } catch(_){} }
+
+  splitState.file = file;
+  splitState.pdfjsDoc = null;
+  splitState.selected.clear();
+  splitState.slots = [];
+
+  if (!file){
+    $('#clearSplit').disabled = true;
+    return;
+  }
+
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    splitState.bytes = bytes;
+
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    splitState.pdfjsDoc = doc;
+    splitState.pageCount = doc.numPages;
+
+    info.textContent =
+      `"${file.name}" — ${doc.numPages} página(s). Clique nas miniaturas para selecionar.`;
+    $('#clearSplit').disabled = false;
+
+    const pages = await Promise.all(
+      Array.from({ length: doc.numPages }, (_, i) => doc.getPage(i + 1))
+    );
+
+    const grid = $('#splitThumbs');
+    pages.forEach((page, i) => {
+      const el = document.createElement('div');
+      el.className = 'thumb';
+      el.dataset.page = i;
+
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      enqueueThumb(slot, page, 140);
+
+      const num = document.createElement('div');
+      num.className = 'num';
+      num.textContent = `Pág. ${i + 1}`;
+
+      const check = document.createElement('div');
+      check.className = 'check';
+      check.textContent = '✓';
+
+      el.append(slot, num, check);
+      el.addEventListener('click', () => togglePage(i));
+      grid.appendChild(el);
+
+      splitState.slots.push({ el, index: i });
+    });
+
+    $('#splitControls').style.display = 'block';
+    updateSplitUI();
+  } catch (err){
+    info.textContent = '⚠️ Não foi possível ler este PDF: ' + err.message;
+  }
+});
+
+function togglePage(idx){
+  if (splitState.selected.has(idx)) splitState.selected.delete(idx);
+  else splitState.selected.add(idx);
+  updateSplitUI();
+}
+
+function updateSplitUI(){
+  const n = splitState.selected.size, total = splitState.pageCount;
+  $('#selCount').textContent = n === 0
+    ? `Nenhuma página selecionada de ${total}.`
+    : `${n} de ${total} página(s) selecionada(s).`;
+
+  splitState.slots.forEach(({ el, index }) =>
+    el.classList.toggle('selected', splitState.selected.has(index)));
+
+  const dis = n === 0;
+  $('#downloadOnePdf').disabled  = dis;
+  $('#downloadZipPages').disabled = dis;
+  $('#downloadZipRanges').disabled = dis;
+}
+
+function parseRanges(str, total){
+  const parts = str.split(',').map(s => s.trim()).filter(Boolean);
+  if (!parts.length) throw new Error('Informe pelo menos um intervalo.');
+  const out = [];
+  for (const p of parts){
+    const m = p.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m){
+      let a = +m[1], b = +m[2];
+      if (a > b) [a, b] = [b, a];
+      if (a < 1 || b > total) throw new Error(`Fora do limite (1–${total}): ${p}`);
+      out.push([a, b]);
+    } else if (/^\d+$/.test(p)){
+      const n = +p;
+      if (n < 1 || n > total) throw new Error(`Fora do limite (1–${total}): ${p}`);
+      out.push([n, n]);
+    } else throw new Error(`Trecho inválido: "${p}"`);
+  }
+  return out;
+}
+
+$('#applyRanges').addEventListener('click', () => {
+  const st = $('#splitStatus');
+  try {
+    const ranges = parseRanges($('#ranges').value, splitState.pageCount);
+    for (const [a, b] of ranges)
+      for (let i = a; i <= b; i++) splitState.selected.add(i - 1);
+    updateSplitUI();
+    setStatus(st, 'Intervalos aplicados.', 'ok');
+  } catch (err){ setStatus(st, '❌ ' + err.message, 'err'); }
+});
+
+$('#selectAll').addEventListener('click', () => {
+  for (let i = 0; i < splitState.pageCount; i++) splitState.selected.add(i);
+  updateSplitUI();
+});
+$('#selectNone').addEventListener('click', () => {
+  splitState.selected.clear();
+  updateSplitUI();
+});
+
+$('#clearSplit').addEventListener('click', () => {
+  if (splitState.pdfjsDoc){ try { splitState.pdfjsDoc.destroy(); } catch(_){} }
+  splitState.file = null;
+  splitState.pdfjsDoc = null;
+  splitState.bytes = null;
+  splitState.pageCount = 0;
+  splitState.selected.clear();
+  splitState.slots = [];
+
+  $('#splitInput').value = '';
+  $('#splitInfo').textContent = '';
+  $('#splitThumbs').innerHTML = '';
+  $('#splitControls').style.display = 'none';
+  $('#ranges').value = '';
+  $('#splitStatus').textContent = '';
+  $('#clearSplit').disabled = true;
+});
+
+async function buildPdfFromIndices(indices){
+  const src = await PDFDocument.load(splitState.bytes, { ignoreEncryption: true });
+  const out = await PDFDocument.create();
+  const pages = await out.copyPages(src, indices);
+  pages.forEach(p => out.addPage(p));
+  return await out.save();
+}
+
+$('#downloadOnePdf').addEventListener('click', async () => {
+  const st = $('#splitStatus');
+  setStatus(st, 'Gerando PDF...');
+  try {
+    const indices = Array.from(splitState.selected).sort((a,b)=>a-b);
+    const bytes = await buildPdfFromIndices(indices);
+    download(new Blob([bytes], { type:'application/pdf' }),
+             baseName(splitState.file.name) + '-selecionadas.pdf');
+    setStatus(st, `✅ PDF com ${indices.length} página(s) gerado.`, 'ok');
+  } catch (err){ setStatus(st, '❌ ' + err.message, 'err'); }
+});
+
+$('#downloadZipPages').addEventListener('click', async () => {
+  const st = $('#splitStatus');
+  setStatus(st, 'Gerando ZIP...');
+  try {
+    const indices = Array.from(splitState.selected).sort((a,b)=>a-b);
+    const zip = new JSZip();
+    const pad = String(splitState.pageCount).length;
+    for (const i of indices){
+      const bytes = await buildPdfFromIndices([i]);
+      zip.file(`pag-${String(i+1).padStart(pad,'0')}.pdf`, bytes);
+    }
+    const blob = await zip.generateAsync({ type:'blob' });
+    download(blob, baseName(splitState.file.name) + '-paginas.zip');
+    setStatus(st, `✅ ZIP com ${indices.length} arquivo(s) gerado.`, 'ok');
+  } catch (err){ setStatus(st, '❌ ' + err.message, 'err'); }
+});
+
+$('#downloadZipRanges').addEventListener('click', async () => {
+  const st = $('#splitStatus');
+  setStatus(st, 'Gerando ZIP por intervalos...');
+  try {
+    const indices = Array.from(splitState.selected).sort((a,b)=>a-b);
+    const ranges = [];
+    let start = indices[0], prev = indices[0];
+    for (let k = 1; k < indices.length; k++){
+      if (indices[k] === prev + 1) prev = indices[k];
+      else { ranges.push([start, prev]); start = prev = indices[k]; }
+    }
+    ranges.push([start, prev]);
+
+    const zip = new JSZip();
+    for (const [a, b] of ranges){
+      const idxs = [];
+      for (let i = a; i <= b; i++) idxs.push(i);
+      const bytes = await buildPdfFromIndices(idxs);
+      const name = a === b ? `pag-${a+1}.pdf` : `pag-${a+1}-${b+1}.pdf`;
+      zip.file(name, bytes);
+    }
+    const blob = await zip.generateAsync({ type:'blob' });
+    download(blob, baseName(splitState.file.name) + '-intervalos.zip');
+    setStatus(st, `✅ ZIP com ${ranges.length} arquivo(s) gerado.`, 'ok');
+  } catch (err){ setStatus(st, '❌ ' + err.message, 'err'); }
+});
+
+/* ====================================================
+   JUNTAR (com seleção de páginas individuais)
+   ==================================================== */
+const mergeState = { files: [] };
+let mergeUid = 0;
+
+$('#mergeInput').addEventListener('change', async e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  const st = $('#mergeStatus');
+  setStatus(st, 'Carregando miniaturas...');
+
+  for (const f of files){
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      const pages = await Promise.all(
+        Array.from({ length: doc.numPages }, (_, i) => doc.getPage(i + 1))
+      );
+      mergeState.files.push({
+        id: ++mergeUid,
+        name: f.name,
+        bytes,
+        pdfjsDoc: doc,
+        pageCount: doc.numPages,
+        pages,
+        selectedPages: new Set(Array.from({ length: doc.numPages }, (_, i) => i))
+      });
+    } catch (err){
+      setStatus(st, `❌ ${f.name}: ${err.message}`, 'err');
+    }
+  }
+  renderMerge();
+  setStatus(st, '');
+});
+
+function refreshFileSelectionUI(f){
+  const item = document.querySelector(`.merge-item[data-file="${f.id}"]`);
+  if (!item) return;
+  item.querySelectorAll('.thumb').forEach(el => {
+    const idx = +el.dataset.page;
+    el.classList.toggle('selected', f.selectedPages.has(idx));
+  });
+  const cnt = item.querySelector('.sel-count');
+  if (cnt) cnt.textContent = `${f.selectedPages.size} de ${f.pageCount} selecionadas`;
+}
+
+function updateMergeUI(){
+  let totalPages = 0;
+  for (const f of mergeState.files) totalPages += f.selectedPages.size;
+
+  const hasFiles = mergeState.files.length > 0;
+  $('#mergeSelectAll').disabled  = !hasFiles;
+  $('#mergeSelectNone').disabled = !hasFiles;
+  $('#clearMerge').disabled      = !hasFiles;
+  $('#mergeBtn').disabled        = totalPages === 0;
+  $('#mergeBtn').textContent     = totalPages > 0
+    ? `Baixar PDF (${totalPages} pág.)`
+    : 'Baixar PDF';
+
+  $('#mergeSummary').textContent = hasFiles
+    ? `${totalPages} página(s) selecionada(s) em ${mergeState.files.length} arquivo(s).`
+    : '';
+}
+
+function renderMerge(){
+  const list = $('#mergeList');
+  list.innerHTML = '';
+
+  mergeState.files.forEach((f, idx) => {
+    const item = document.createElement('div');
+    item.className = 'merge-item';
+    item.dataset.file = f.id;
+
+    const head = document.createElement('div');
+    head.className = 'head';
+
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = f.name;
+    name.title = f.name;
+
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = `${f.pageCount} pág.`;
+
+    const up = document.createElement('button');
+    up.textContent = '↑';
+    up.disabled = idx === 0;
+    up.title = 'Mover para cima';
+    up.addEventListener('click', () => {
+      [mergeState.files[idx-1], mergeState.files[idx]] =
+      [mergeState.files[idx], mergeState.files[idx-1]];
+      renderMerge();
+    });
+
+    const down = document.createElement('button');
+    down.textContent = '↓';
+    down.disabled = idx === mergeState.files.length - 1;
+    down.title = 'Mover para baixo';
+    down.addEventListener('click', () => {
+      [mergeState.files[idx+1], mergeState.files[idx]] =
+      [mergeState.files[idx], mergeState.files[idx+1]];
+      renderMerge();
+    });
+
+    const del = document.createElement('button');
+    del.textContent = '✕';
+    del.className = 'del';
+    del.title = 'Remover arquivo';
+    del.addEventListener('click', () => {
+      const [removed] = mergeState.files.splice(idx, 1);
+      try { removed.pdfjsDoc.destroy(); } catch(_){}
+      renderMerge();
+    });
+
+    head.append(name, count, up, down, del);
+
+    const subbar = document.createElement('div');
+    subbar.className = 'subbar';
+
+    const bAll = document.createElement('button');
+    bAll.className = 'small';
+    bAll.textContent = 'Todas';
+    bAll.addEventListener('click', () => {
+      for (let i = 0; i < f.pageCount; i++) f.selectedPages.add(i);
+      refreshFileSelectionUI(f);
+      updateMergeUI();
+    });
+
+    const bNone = document.createElement('button');
+    bNone.className = 'small';
+    bNone.textContent = 'Nenhuma';
+    bNone.addEventListener('click', () => {
+      f.selectedPages.clear();
+      refreshFileSelectionUI(f);
+      updateMergeUI();
+    });
+
+    const selCount = document.createElement('span');
+    selCount.className = 'sel-count';
+    selCount.textContent = `${f.selectedPages.size} de ${f.pageCount} selecionadas`;
+
+    subbar.append(bAll, bNone, selCount);
+
+    const thumbs = document.createElement('div');
+    thumbs.className = 'thumbs';
+
+    f.pages.forEach((page, i) => {
+      const el = document.createElement('div');
+      el.className = 'thumb' + (f.selectedPages.has(i) ? ' selected' : '');
+      el.dataset.page = i;
+
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      enqueueThumb(slot, page, 120);
+
+      const num = document.createElement('div');
+      num.className = 'num';
+      num.textContent = `${i + 1}`;
+
+      const check = document.createElement('div');
+      check.className = 'check';
+      check.textContent = '✓';
+
+      el.append(slot, num, check);
+
+      el.addEventListener('click', () => {
+        if (f.selectedPages.has(i)) f.selectedPages.delete(i);
+        else f.selectedPages.add(i);
+        el.classList.toggle('selected', f.selectedPages.has(i));
+        selCount.textContent = `${f.selectedPages.size} de ${f.pageCount} selecionadas`;
+        updateMergeUI();
+      });
+
+      thumbs.appendChild(el);
+    });
+
+    item.append(head, subbar, thumbs);
+    list.appendChild(item);
+  });
+
+  updateMergeUI();
+}
+
+$('#mergeSelectAll').addEventListener('click', () => {
+  mergeState.files.forEach(f => {
+    for (let i = 0; i < f.pageCount; i++) f.selectedPages.add(i);
+    refreshFileSelectionUI(f);
+  });
+  updateMergeUI();
+});
+
+$('#mergeSelectNone').addEventListener('click', () => {
+  mergeState.files.forEach(f => {
+    f.selectedPages.clear();
+    refreshFileSelectionUI(f);
+  });
+  updateMergeUI();
+});
+
+$('#clearMerge').addEventListener('click', () => {
+  mergeState.files.forEach(f => { try { f.pdfjsDoc.destroy(); } catch(_){} });
+  mergeState.files = [];
+  renderMerge();
+  setStatus($('#mergeStatus'), '');
+});
+
+$('#mergeBtn').addEventListener('click', async () => {
+  const st = $('#mergeStatus');
+  const btn = $('#mergeBtn');
+  btn.disabled = true;
+  setStatus(st, 'Juntando...');
+
+  try {
+    const out = await PDFDocument.create();
+    for (const f of mergeState.files){
+      if (f.selectedPages.size === 0) continue;
+      const doc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
+      const idxs = Array.from(f.selectedPages).sort((a,b)=>a-b);
+      const pages = await out.copyPages(doc, idxs);
+      pages.forEach(p => out.addPage(p));
+    }
+    const bytes = await out.save();
+    download(new Blob([bytes], { type:'application/pdf' }), 'documento-unido.pdf');
+    setStatus(st, `✅ PDF único com ${out.getPageCount()} página(s) gerado.`, 'ok');
+  } catch (err){
+    setStatus(st, '❌ ' + err.message, 'err');
+  } finally {
+    updateMergeUI();
+  }
+});
+
+renderMerge();
+</script>
+</body>
+</html>
